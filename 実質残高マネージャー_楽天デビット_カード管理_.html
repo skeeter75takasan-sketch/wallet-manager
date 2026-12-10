@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>実質残高マネージャー（楽天銀行・デビット・カード管理）</title>
+  <title>実質残高マネージャー（銀行・デビット・カード管理）</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
@@ -664,7 +664,7 @@
     <div class="header-top">
       <div>
         <h1 class="app-title">実質残高マネージャー</h1>
-        <div class="app-sub">楽天銀行・デビット未反映・25日小遣い・カード管理</div>
+        <div class="app-sub">銀行残高・デビット未反映・25日振込・カード管理</div>
       </div>
       <div class="header-actions">
         <button type="button" class="icon-btn-light" onclick="openHelpModal()">使い方</button>
@@ -686,7 +686,7 @@
       <div class="hero-main-box">
         <div class="hero-label">
           <span>今、実質使えるお金（カード引落前）</span>
-          <span>27日引落目安</span>
+          <span>引落目安</span>
         </div>
         <div id="usableNowAmount" class="hero-amount">¥0</div>
         <div class="hero-note">銀行残高 − デビット未反映 − 全カード引落予定額</div>
@@ -694,7 +694,7 @@
 
       <div class="hero-sub-box">
         <div class="hero-sub-label">
-          <span>25日 給与振込（小遣い分）反映後の見込</span>
+          <span>25日 給与・振込予定 反映後の見込</span>
           <span id="salaryStatusLabel">未入金</span>
         </div>
         <div id="afterSalaryAmount" class="hero-sub-amount">¥0</div>
@@ -702,7 +702,7 @@
 
       <div class="breakdown-list">
         <div class="breakdown-row">
-          <span>● 楽天銀行 現在の残高</span>
+          <span>● 現在の銀行残高</span>
           <span id="bdBankBalance" class="val">¥0</span>
         </div>
         <div class="breakdown-row">
@@ -711,31 +711,31 @@
         </div>
         <div id="bdCardsContainer"></div>
         <div class="breakdown-row">
-          <span>● 25日 給与振込（小遣い分）</span>
+          <span>● 25日 給与・振込予定</span>
           <span id="bdSalary" class="val plus">+¥0</span>
         </div>
       </div>
     </section>
 
-    <!-- 楽天銀行残高 & 25日給与振込（小遣い分） -->
+    <!-- 銀行残高 & 25日振込予定 -->
     <section class="section-card">
       <div class="section-header">
-        <h2 class="section-title">🏦 楽天銀行 現在の残高</h2>
+        <h2 class="section-title">🏦 現在の銀行残高</h2>
         <span class="badge">スクショ読込対応</span>
       </div>
       <div id="bankBalanceDisplay" class="balance-display">¥0</div>
       <div class="btn-row" style="margin-bottom: 12px;">
         <button type="button" class="btn btn-accent btn-sm" onclick="startTargetOcr('bank')">📷 残高スクショ読込</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openBankEditModal()">✏️ 手入力で残高更新</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openEntryModal('bank', '', '', '')">✏️ 手入力で残高更新</button>
       </div>
 
       <div class="salary-box">
         <div class="salary-top">
           <div>
-            <div style="font-size: 13px; font-weight: 800;">💴 25日 給与振込（小遣い分）</div>
+            <div style="font-size: 13px; font-weight: 800;">💴 25日 給与・振込予定</div>
             <div style="font-size: 11px; color: var(--text-muted);">毎月25日の入金予定額</div>
           </div>
-          <div id="salaryAmountDisplay" class="salary-amount">¥50,000</div>
+          <div id="salaryAmountDisplay" class="salary-amount">¥0</div>
         </div>
         <div class="btn-row">
           <button type="button" id="salaryDepositBtn" class="btn btn-success btn-sm" onclick="markSalaryDeposited()">
@@ -745,13 +745,13 @@
             🔄 来月用に戻す（未入金）
           </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="openSalaryEditModal()">
-            ✏️ 小遣い額を変更
+            ✏️ 予定額を変更
           </button>
         </div>
       </div>
     </section>
 
-    <!-- クレジットカード枠（楽天カード27日・セゾン・新規追加） -->
+    <!-- クレジットカード枠 -->
     <section class="section-card">
       <div class="section-header">
         <h2 class="section-title">💳 クレジットカード引落予定</h2>
@@ -767,7 +767,7 @@
         <span id="debitCountBadge" class="badge">0件</span>
       </div>
       <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
-        レシート撮影や手入力で追加した利用分です。楽天銀行の明細に反映されたら「反映済」を押してください。
+        レシート撮影や手入力で追加した利用分です。銀行明細に反映されたら「反映済」を押してください。
       </div>
       <div id="debitList"></div>
     </section>
@@ -800,7 +800,7 @@
         <label class="form-label" for="entryTargetSelect">登録先（どこに反映しますか？）</label>
         <select id="entryTargetSelect" class="form-select" onchange="onEntryTargetChanged()">
           <option value="debit">🧾 デビット未反映リストに追加</option>
-          <option value="bank">🏦 楽天銀行の現在残高を更新</option>
+          <option value="bank">🏦 現在の銀行残高を更新</option>
         </select>
       </div>
 
@@ -819,754 +819,4 @@
         </details>
       </div>
 
-      <div class="form-group">
-        <label class="form-label" for="entryAmountInput">金額（円）</label>
-        <input type="number" id="entryAmountInput" class="form-control" inputmode="numeric" placeholder="例: 1280" />
-      </div>
-
-      <div id="debitExtraFields">
-        <div class="form-group">
-          <label class="form-label" for="entryStoreInput">店名・メモ</label>
-          <input type="text" id="entryStoreInput" class="form-control" placeholder="例: コンビニ、スーパー、ガソリンなど" />
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="entryDateInput">利用日</label>
-          <input type="date" id="entryDateInput" class="form-control" />
-        </div>
-      </div>
-
-      <div class="btn-row" style="margin-top: 16px;">
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveEntryModal()">保存して反映</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('entryModal')">キャンセル</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 25日給与振込（小遣い分）編集モーダル -->
-  <div id="salaryModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'salaryModal')">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 class="modal-title">25日 給与振込（小遣い分）の設定</h3>
-        <button type="button" class="close-btn" onclick="closeModal('salaryModal')">✕</button>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="salaryInput">毎月25日の小遣い振込予定額（円）</label>
-        <input type="number" id="salaryInput" class="form-control" inputmode="numeric" placeholder="例: 50000" />
-      </div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveSalaryAmount()">保存する</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('salaryModal')">キャンセル</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- カード追加・編集モーダル -->
-  <div id="cardModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'cardModal')">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 id="cardModalTitle" class="modal-title">クレジットカードを追加</h3>
-        <button type="button" class="close-btn" onclick="closeModal('cardModal')">✕</button>
-      </div>
-      <input type="hidden" id="editingCardId" />
-      <div class="form-group">
-        <label class="form-label" for="cardNameInput">カード名</label>
-        <input type="text" id="cardNameInput" class="form-control" placeholder="例: 楽天カード、セゾンカード、JCBなど" />
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="cardDueInput">引き落とし日メモ</label>
-        <input type="text" id="cardDueInput" class="form-control" placeholder="例: 毎月27日引落、毎月4日引落" />
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="cardAmountInput">今月の引き落とし予定額（円）</label>
-        <input type="number" id="cardAmountInput" class="form-control" inputmode="numeric" placeholder="例: 35000" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">識別カラー</label>
-        <div id="cardColorChoices" class="color-choices"></div>
-      </div>
-      <div class="btn-row" style="margin-top: 16px;">
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveCardModal()">保存する</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('cardModal')">キャンセル</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 使い方モーダル -->
-  <div id="helpModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'helpModal')">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 class="modal-title">使い方ガイド</h3>
-        <button type="button" class="close-btn" onclick="closeModal('helpModal')">✕</button>
-      </div>
-      <div style="font-size:13px; color:var(--text-sub); display:flex; flex-direction:column; gap:10px;">
-        <div><strong>1. 銀行残高＆25日小遣い：</strong> 楽天銀行の残高は「残高スクショ読込」または「手入力」で更新できます。25日になったら「25日入金済にする」を押すと残高に反映されます。</div>
-        <div><strong>2. クレジットカード（楽天27日・セゾン・追加カード）：</strong> 「＋ カードを新規追加」からカードを増やせます。各カードの「📷 スクショ読込」で請求額を自動抽出でき、引き落としが終わったら「引落済（0円）」でリセットできます。</div>
-        <div><strong>3. デビット未反映：</strong> 下部の「📷 レシート撮影」「🖼 画像読込」「＋ 手入力」から登録できます。銀行明細に反映されたら「反映済」を押して二重引き落としを防ぎましょう。</div>
-        <div><strong>4. データ保存：</strong> お使いのブラウザ内に自動保存されます。画像の前処理と文字認識は端末内で処理されます。</div>
-      </div>
-      <div style="margin-top:16px;">
-        <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeModal('helpModal')">閉じる</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEY = 'rakuten_wallet_manager_v3';
-    const CARD_COLORS = ['#bf0000', '#1e40af', '#0f766e', '#b45309', '#6d28d9', '#374151'];
-
-    function defaultState() {
-      return {
-        bankBalance: 115000,
-        salaryAmount: 50000,
-        salaryDepositedThisMonth: false,
-        cards: [
-          {
-            id: 'card-rakuten',
-            name: '楽天カード',
-            dueText: '毎月27日引落',
-            amount: 0,
-            color: '#bf0000'
-          },
-          {
-            id: 'card-saison',
-            name: 'セゾンカード',
-            dueText: '引落日設定可',
-            amount: 0,
-            color: '#1e40af'
-          }
-        ],
-        debits: []
-      };
-    }
-
-    let state = loadState();
-    let selectedCardColor = CARD_COLORS[0];
-    let pendingTargetForFile = null;
-    let currentCandidates = [];
-    let selectedCandidateAmt = null;
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaultState();
-        const parsed = JSON.parse(raw);
-        return {
-          bankBalance: Number(parsed.bankBalance) || 0,
-          salaryAmount: Number(parsed.salaryAmount) || 50000,
-          salaryDepositedThisMonth: Boolean(parsed.salaryDepositedThisMonth),
-          cards: Array.isArray(parsed.cards) && parsed.cards.length > 0 ? parsed.cards : defaultState().cards,
-          debits: Array.isArray(parsed.debits) ? parsed.debits : []
-        };
-      } catch (e) {
-        return defaultState();
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-    }
-
-    function formatYen(num) {
-      const n = Math.round(Number(num) || 0);
-      const sign = n < 0 ? '-' : '';
-      return sign + '¥' + Math.abs(n).toLocaleString('ja-JP');
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => {
-        el.classList.remove('show');
-      }, 2400);
-    }
-
-    function openModal(id) {
-      document.getElementById(id).classList.add('open');
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).classList.remove('open');
-    }
-
-    function closeModalOnBackdrop(event, id) {
-      if (event.target.id === id) {
-        closeModal(id);
-      }
-    }
-
-    function renderAll() {
-      const debitTotal = state.debits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-      const cardsTotal = state.cards.reduce((sum, card) => sum + (Number(card.amount) || 0), 0);
-      const bank = Number(state.bankBalance) || 0;
-      const salary = Number(state.salaryAmount) || 0;
-
-      const usableNow = bank - debitTotal - cardsTotal;
-      const afterSalary = usableNow + (state.salaryDepositedThisMonth ? 0 : salary);
-
-      const usableEl = document.getElementById('usableNowAmount');
-      usableEl.textContent = formatYen(usableNow);
-      usableEl.classList.toggle('negative', usableNow < 0);
-
-      document.getElementById('afterSalaryAmount').textContent = formatYen(afterSalary);
-      document.getElementById('salaryStatusLabel').textContent = state.salaryDepositedThisMonth
-        ? '今月入金済（残高反映済）'
-        : '25日入金予定 +' + formatYen(salary).replace('¥', '¥');
-
-      document.getElementById('bdBankBalance').textContent = formatYen(bank);
-      document.getElementById('bdDebitCount').textContent = state.debits.length;
-      document.getElementById('bdDebitTotal').textContent = '-' + formatYen(debitTotal).replace('-', '');
-
-      const bdCardsContainer = document.getElementById('bdCardsContainer');
-      bdCardsContainer.innerHTML = state.cards.map(card => `
-        <div class="breakdown-row">
-          <span>● ${escapeHtml(card.name)}（${escapeHtml(card.dueText || '引落予定')}）</span>
-          <span class="val minus">-${formatYen(card.amount).replace('-', '')}</span>
-        </div>
-      `).join('');
-
-      const bdSalaryEl = document.getElementById('bdSalary');
-      if (state.salaryDepositedThisMonth) {
-        bdSalaryEl.textContent = '入金済（残高に含む）';
-        bdSalaryEl.className = 'val';
-      } else {
-        bdSalaryEl.textContent = '+' + formatYen(salary).replace('¥', '¥');
-        bdSalaryEl.className = 'val plus';
-      }
-
-      document.getElementById('bankBalanceDisplay').textContent = formatYen(bank);
-      document.getElementById('salaryAmountDisplay').textContent = formatYen(salary);
-
-      const depositBtn = document.getElementById('salaryDepositBtn');
-      const resetBtn = document.getElementById('salaryResetBtn');
-      if (state.salaryDepositedThisMonth) {
-        depositBtn.style.display = 'none';
-        resetBtn.style.display = 'inline-flex';
-      } else {
-        depositBtn.style.display = 'inline-flex';
-        resetBtn.style.display = 'none';
-      }
-
-      renderCardsList();
-      renderDebitList();
-      syncTargetSelectOptions();
-    }
-
-    function renderCardsList() {
-      const container = document.getElementById('cardsList');
-      if (!state.cards.length) {
-        container.innerHTML = '<div class="empty-state">カードが登録されていません。「＋ カードを新規追加」から追加してください。</div>';
-        return;
-      }
-
-      container.innerHTML = state.cards.map(card => `
-        <div class="card-item" style="border-left-color: ${escapeAttr(card.color || '#bf0000')};">
-          <div class="card-top">
-            <div>
-              <div class="card-name">${escapeHtml(card.name)}</div>
-              <div class="card-due">${escapeHtml(card.dueText || '引き落とし日未設定')}</div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="openEditCardModal('${escapeJs(card.id)}')">編集</button>
-              ${state.cards.length > 1 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="deleteCard('${escapeJs(card.id)}')">削除</button>` : ''}
-            </div>
-          </div>
-          <div class="card-amount">${formatYen(card.amount)}</div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-accent btn-sm" onclick="startTargetOcr('card:${escapeJs(card.id)}')">📷 スクショ読込</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="openEntryModal('card:${escapeJs(card.id)}', '${Number(card.amount) || ''}', '', '')">✏️ 金額入力</button>
-            <button type="button" class="btn btn-success btn-sm" onclick="markCardPaid('${escapeJs(card.id)}')">✅ 引落済（0円）</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function renderDebitList() {
-      const container = document.getElementById('debitList');
-      const badge = document.getElementById('debitCountBadge');
-      badge.textContent = state.debits.length + '件';
-
-      if (!state.debits.length) {
-        container.innerHTML = '<div class="empty-state">未反映のデビット利用はありません。レシート撮影や手入力で追加できます。</div>';
-        return;
-      }
-
-      container.innerHTML = state.debits.map(item => `
-        <div class="debit-item">
-          <div class="debit-main">
-            <div class="debit-store">${escapeHtml(item.store || 'デビット利用')}</div>
-            <div class="debit-meta">${escapeHtml(item.date || '')}${item.source ? ' ・ ' + escapeHtml(item.source) : ''}</div>
-          </div>
-          <div class="debit-right">
-            <div class="debit-price">${formatYen(item.amount)}</div>
-            <button type="button" class="btn btn-success btn-sm" onclick="markDebitSettled('${escapeJs(item.id)}')">反映済</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="deleteDebit('${escapeJs(item.id)}')">削除</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function syncTargetSelectOptions() {
-      const select = document.getElementById('entryTargetSelect');
-      const prevVal = select.value;
-      let html = `
-        <option value="debit">🧾 デビット未反映リストに追加</option>
-        <option value="bank">🏦 楽天銀行の現在残高を更新</option>
-      `;
-      state.cards.forEach(card => {
-        html += `<option value="card:${escapeAttr(card.id)}">💳 ${escapeHtml(card.name)}（引落予定額）</option>`;
-      });
-      select.innerHTML = html;
-      if (prevVal && [...select.options].some(o => o.value === prevVal)) {
-        select.value = prevVal;
-      }
-      onEntryTargetChanged();
-    }
-
-    function onEntryTargetChanged() {
-      const val = document.getElementById('entryTargetSelect').value;
-      const isDebit = val === 'debit';
-      document.getElementById('debitExtraFields').style.display = isDebit ? 'block' : 'none';
-    }
-
-    function openEntryModal(targetValue, initialAmount, initialStore, initialDate) {
-      syncTargetSelectOptions();
-      const select = document.getElementById('entryTargetSelect');
-      select.value = [...select.options].some(o => o.value === targetValue) ? targetValue : 'debit';
-      onEntryTargetChanged();
-
-      currentCandidates = [];
-      selectedCandidateAmt = null;
-      document.getElementById('entryAmountInput').value = initialAmount !== '' ? initialAmount : '';
-      document.getElementById('entryStoreInput').value = initialStore || '';
-      document.getElementById('entryDateInput').value = initialDate || new Date().toISOString().slice(0, 10);
-
-      document.getElementById('ocrPreviewArea').style.display = 'none';
-      document.getElementById('ocrCandidatesBox').style.display = 'none';
-      document.getElementById('ocrRawText').textContent = '';
-
-      document.getElementById('entryModalTitle').textContent =
-        targetValue === 'bank' ? '楽天銀行 残高の登録・スクショ読込' :
-        targetValue && targetValue.startsWith('card:') ? 'カード引落予定額の登録・スクショ読込' :
-        'デビット利用の登録・レシート読込';
-
-      openModal('entryModal');
-    }
-
-    function startTargetOcr(targetValue) {
-      pendingTargetForFile = targetValue;
-      const input = document.getElementById('targetImageInput');
-      input.value = '';
-      input.click();
-    }
-
-    function handleTargetImageSelected(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const target = pendingTargetForFile || 'debit';
-      openEntryModal(target, '', '', new Date().toISOString().slice(0, 10));
-      runOcrOnFile(file, target === 'debit' ? 'レシート/画像' : 'スクショ');
-    }
-
-    function handleQuickImageSelected(event, mode) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-      openEntryModal('debit', '', '', new Date().toISOString().slice(0, 10));
-      runOcrOnFile(file, mode === 'camera' ? 'レシート撮影' : '画像読込');
-    }
-
-    function preprocessImageForOcr(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const maxDim = 1600;
-            let width = img.naturalWidth || img.width;
-            let height = img.naturalHeight || img.height;
-            if (width < 900) {
-              const scale = 900 / Math.max(width, 1);
-              width = Math.round(width * scale);
-              height = Math.round(height * scale);
-            } else if (Math.max(width, height) > maxDim) {
-              const scale = maxDim / Math.max(width, height);
-              width = Math.round(width * scale);
-              height = Math.round(height * scale);
-            }
-
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-
-            ctx.filter = 'grayscale(100%) contrast(165%) brightness(105%)';
-            ctx.drawImage(img, 0, 0, width, height);
-
-            resolve({
-              previewUrl: reader.result,
-              processedDataUrl: canvas.toDataURL('image/png')
-            });
-          };
-          img.onerror = reject;
-          img.src = reader.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function runOcrOnFile(file, sourceLabel) {
-      const previewArea = document.getElementById('ocrPreviewArea');
-      const previewImg = document.getElementById('ocrPreviewImg');
-      const statusEl = document.getElementById('ocrStatusText');
-      const candidatesBox = document.getElementById('ocrCandidatesBox');
-      const rawTextEl = document.getElementById('ocrRawText');
-
-      previewArea.style.display = 'block';
-      candidatesBox.style.display = 'none';
-      statusEl.textContent = '画像の前処理（拡大・コントラスト強調）中...';
-
-      try {
-        const { previewUrl, processedDataUrl } = await preprocessImageForOcr(file);
-        previewImg.src = previewUrl;
-        statusEl.textContent = '文字認識（OCR）を実行中...（数秒かかります）';
-
-        const worker = await Tesseract.createWorker('jpn+eng', 1, {
-          logger: m => {
-            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              statusEl.textContent = `文字認識中... ${Math.round(m.progress * 100)}%`;
-            }
-          }
-        });
-
-        const { data } = await worker.recognize(processedDataUrl);
-        await worker.terminate();
-
-        const rawText = data.text || '';
-        rawTextEl.textContent = rawText.trim() || '（テキストを検出できませんでした）';
-
-        const extracted = extractAmountCandidates(rawText);
-        currentCandidates = extracted.candidates;
-        selectedCandidateAmt = extracted.bestAmount;
-
-        statusEl.textContent = currentCandidates.length > 0
-          ? '金額候補を抽出しました（タップで赤色選択・入力欄へ反映）'
-          : '金額を自動特定できませんでした。手動で入力してください。';
-
-        if (selectedCandidateAmt !== null) {
-          document.getElementById('entryAmountInput').value = selectedCandidateAmt;
-        }
-
-        const targetVal = document.getElementById('entryTargetSelect').value;
-        if (targetVal === 'debit') {
-          const guessedStore = guessStoreFromText(rawText);
-          if (guessedStore && !document.getElementById('entryStoreInput').value) {
-            document.getElementById('entryStoreInput').value = guessedStore;
-          }
-          document.getElementById('entryStoreInput').dataset.ocrSource = sourceLabel;
-        }
-
-        if (currentCandidates.length > 0) {
-          candidatesBox.style.display = 'block';
-          renderCandidateChips();
-        }
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = 'OCR処理中にエラーが発生しました。金額を手入力してください。';
-      }
-    }
-
-    function renderCandidateChips() {
-      const candidatesList = document.getElementById('ocrCandidatesList');
-      candidatesList.innerHTML = currentCandidates.map(amt => {
-        const isSelected = Number(selectedCandidateAmt) === Number(amt);
-        return `
-          <button type="button" class="candidate-chip ${isSelected ? 'top-pick' : ''}" onclick="applyCandidateAmount(${amt})">
-            ${isSelected ? '★ ' : ''}${formatYen(amt)}
-          </button>
-        `;
-      }).join('');
-    }
-
-    function applyCandidateAmount(amt) {
-      selectedCandidateAmt = Number(amt);
-      document.getElementById('entryAmountInput').value = selectedCandidateAmt;
-      renderCandidateChips();
-      showToast(formatYen(selectedCandidateAmt) + ' を選択・反映しました');
-    }
-
-    function extractAmountCandidates(text) {
-      if (!text) return { bestAmount: null, candidates: [] };
-
-      const normalized = text
-        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
-        .replace(/[，、]/g, ',')
-        .replace(/[￥¥]/g, '¥');
-
-      const lines = normalized.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const scoredMap = new Map();
-
-      lines.forEach((line, lineIdx) => {
-        const isDateLine = /\d{4}[\/\-年]\d{1,2}|\d{1,2}[\/\-月]\d{1,2}日?|\d{1,2}:\d{2}/.test(line);
-        const hasMoneyKeyword = /(合計|請求|支払|お支払|残高|普通預金|円|¥|税込|小計|今回)/.test(line);
-        const hasNonMoneyKeyword = /(ポイント|pt|p|支店|口座|番号|TEL|電話|時間|枚)/i.test(line);
-
-        const matches = [...line.matchAll(/(?:¥\s*)?(\d{1,3}(?:,\d{3})+|\d{3,8})(?:\s*円)?/g)];
-        matches.forEach(m => {
-          const cleanNumStr = m[1].replace(/,/g, '');
-          const val = parseInt(cleanNumStr, 10);
-          if (!Number.isFinite(val) || val <= 0 || val > 99999999) return;
-
-          const looksLikeYear = !m[1].includes(',') && !/円|¥/.test(m[0]) && val >= 2020 && val <= 2035;
-
-          let score = val;
-          if (m[1].includes(',')) score *= 1.35;
-          if (/¥|円/.test(m[0]) || hasMoneyKeyword) score *= 1.3;
-          if (hasNonMoneyKeyword) score *= 0.35;
-          if (isDateLine || looksLikeYear) score *= 0.15;
-          if (lineIdx < 2) score *= 1.05;
-
-          const prev = scoredMap.get(val) || 0;
-          if (score > prev) {
-            scoredMap.set(val, score);
-          }
-        });
-      });
-
-      const sorted = [...scoredMap.entries()]
-        .sort((a, b) => b[1] - a[1] || b[0] - a[0])
-        .map(entry => entry[0])
-        .slice(0, 6);
-
-      return {
-        bestAmount: sorted.length > 0 ? sorted[0] : null,
-        candidates: sorted
-      };
-    }
-
-    function guessStoreFromText(text) {
-      if (!text) return '';
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 2 && l.length <= 24);
-      for (const line of lines) {
-        if (/^\d+$/.test(line)) continue;
-        if (/レシート|領収|合計|税込|税抜|お釣|クレジット|デビット|楽天|VISA|JCB/i.test(line)) continue;
-        return line;
-      }
-      return '';
-    }
-
-    function saveEntryModal() {
-      const target = document.getElementById('entryTargetSelect').value;
-      const amountRaw = Number(document.getElementById('entryAmountInput').value);
-
-      if (!Number.isFinite(amountRaw) || amountRaw < 0 || document.getElementById('entryAmountInput').value === '') {
-        showToast('金額を入力してください');
-        return;
-      }
-
-      const amount = Math.round(amountRaw);
-
-      if (target === 'bank') {
-        state.bankBalance = amount;
-        saveState();
-        closeModal('entryModal');
-        showToast('楽天銀行残高を更新しました');
-        return;
-      }
-
-      if (target.startsWith('card:')) {
-        const cardId = target.slice(5);
-        const card = state.cards.find(c => c.id === cardId);
-        if (card) {
-          card.amount = amount;
-          saveState();
-          closeModal('entryModal');
-          showToast(`${card.name}の引落予定額を更新しました`);
-        }
-        return;
-      }
-
-      const storeInput = document.getElementById('entryStoreInput');
-      const dateVal = document.getElementById('entryDateInput').value || new Date().toISOString().slice(0, 10);
-      const newDebit = {
-        id: 'debit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        amount: amount,
-        store: (storeInput.value || '').trim() || 'デビット利用',
-        date: dateVal,
-        source: storeInput.dataset.ocrSource || '手入力'
-      };
-      storeInput.dataset.ocrSource = '';
-      state.debits.unshift(newDebit);
-      saveState();
-      closeModal('entryModal');
-      showToast('デビット未反映リストに追加しました');
-    }
-
-    function markDebitSettled(id) {
-      state.debits = state.debits.filter(item => item.id !== id);
-      saveState();
-      showToast('銀行反映済としてリストから消去しました');
-    }
-
-    function deleteDebit(id) {
-      state.debits = state.debits.filter(item => item.id !== id);
-      saveState();
-      showToast('削除しました');
-    }
-
-    function openSalaryEditModal() {
-      document.getElementById('salaryInput').value = Number(state.salaryAmount) || 0;
-      openModal('salaryModal');
-    }
-
-    function saveSalaryAmount() {
-      const val = Math.max(0, Math.round(Number(document.getElementById('salaryInput').value) || 0));
-      state.salaryAmount = val;
-      saveState();
-      closeModal('salaryModal');
-      showToast('25日小遣い額を更新しました');
-    }
-
-    function markSalaryDeposited() {
-      if (state.salaryDepositedThisMonth) return;
-      const amt = Math.max(0, Math.round(Number(state.salaryAmount) || 0));
-      state.bankBalance = (Number(state.bankBalance) || 0) + amt;
-      state.salaryDepositedThisMonth = true;
-      saveState();
-      showToast(`25日小遣い ${formatYen(amt)} を銀行残高へ加算しました`);
-    }
-
-    function resetSalaryForNextMonth() {
-      state.salaryDepositedThisMonth = false;
-      saveState();
-      showToast('25日給与振込を「未入金」に戻しました');
-    }
-
-    function renderColorChoices() {
-      const wrap = document.getElementById('cardColorChoices');
-      wrap.innerHTML = CARD_COLORS.map(color => `
-        <button type="button"
-          class="color-dot ${selectedCardColor === color ? 'selected' : ''}"
-          style="background:${color};"
-          onclick="selectCardColor('${color}')"
-          aria-label="カラー選択"></button>
-      `).join('');
-    }
-
-    function selectCardColor(color) {
-      selectedCardColor = color;
-      renderColorChoices();
-    }
-
-    function openAddCardModal() {
-      document.getElementById('cardModalTitle').textContent = 'クレジットカードを追加';
-      document.getElementById('editingCardId').value = '';
-      document.getElementById('cardNameInput').value = '';
-      document.getElementById('cardDueInput').value = '毎月27日引落';
-      document.getElementById('cardAmountInput').value = '';
-      selectedCardColor = CARD_COLORS[state.cards.length % CARD_COLORS.length];
-      renderColorChoices();
-      openModal('cardModal');
-    }
-
-    function openEditCardModal(cardId) {
-      const card = state.cards.find(c => c.id === cardId);
-      if (!card) return;
-      document.getElementById('cardModalTitle').textContent = 'クレジットカードを編集';
-      document.getElementById('editingCardId').value = card.id;
-      document.getElementById('cardNameInput').value = card.name;
-      document.getElementById('cardDueInput').value = card.dueText || '';
-      document.getElementById('cardAmountInput').value = Number(card.amount) || 0;
-      selectedCardColor = card.color || CARD_COLORS[0];
-      renderColorChoices();
-      openModal('cardModal');
-    }
-
-    function saveCardModal() {
-      const id = document.getElementById('editingCardId').value;
-      const name = (document.getElementById('cardNameInput').value || '').trim();
-      const dueText = (document.getElementById('cardDueInput').value || '').trim();
-      const amount = Math.max(0, Math.round(Number(document.getElementById('cardAmountInput').value) || 0));
-
-      if (!name) {
-        showToast('カード名を入力してください');
-        return;
-      }
-
-      if (id) {
-        const target = state.cards.find(c => c.id === id);
-        if (target) {
-          target.name = name;
-          target.dueText = dueText;
-          target.amount = amount;
-          target.color = selectedCardColor;
-        }
-        showToast('カード情報を更新しました');
-      } else {
-        state.cards.push({
-          id: 'card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          name,
-          dueText,
-          amount,
-          color: selectedCardColor
-        });
-        showToast(`${name} を追加しました`);
-      }
-
-      saveState();
-      closeModal('cardModal');
-    }
-
-    function deleteCard(cardId) {
-      if (state.cards.length <= 1) {
-        showToast('最低1枚のカード枠は必要です');
-        return;
-      }
-      state.cards = state.cards.filter(c => c.id !== cardId);
-      saveState();
-      showToast('カードを削除しました');
-    }
-
-    function markCardPaid(cardId) {
-      const card = state.cards.find(c => c.id === cardId);
-      if (!card) return;
-      card.amount = 0;
-      saveState();
-      showToast(`${card.name} の引落予定額を0円にしました`);
-    }
-
-    function openHelpModal() {
-      openModal('helpModal');
-    }
-
-    function resetSampleOrClear() {
-      if (confirm('保存されている残高・カード・デビットデータを初期状態に戻しますか？')) {
-        state = defaultState();
-        saveState();
-        showToast('初期状態に戻しました');
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function escapeAttr(str) {
-      return escapeHtml(str).replace(/'/g, '&#39;');
-    }
-
-    function escapeJs(str) {
-      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
-
-    renderAll();
-  </script>
-</body>
-</html>
+      <div class="form
