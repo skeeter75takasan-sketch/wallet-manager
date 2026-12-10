@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>実質残高マネージャー | 楽天銀行・デビット・カード管理</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Noto Sans JP & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Tesseract.js v5 (無料・登録不要のブラウザ内OCRエンジン) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+                        num: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        rakuten: {
+                            DEFAULT: '#BF0000',
+                            dark: '#990000',
+                            light: '#FFF5F5',
+                            border: '#FAD2D2'
+                        },
+                        saison: {
+                            DEFAULT: '#004098',
+                            dark: '#002D6B',
+                            light: '#F0F6FF',
+                            border: '#C2D8FA'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F4F5F7;
+            color: #1F2937;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* スクロールバー非表示（横スクロール領域用） */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* スピナーアニメーション */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-28">
+
+    <!-- ヘッダー -->
+    <header class="bg-rakuten text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-white text-rakuten font-black text-xs px-2 py-1 rounded-md tracking-tighter">
+                    実質残高
+                </div>
+                <h1 class="font-bold text-base tracking-tight">マイ家計ウォレット</h1>
+            </div>
+            <div class="flex items-center gap-1">
+                <button onclick="openHelpModal()" class="p-2 rounded-full hover:bg-rakuten-dark active:scale-95 transition" title="使い方ガイド">
+                    <i data-lucide="help-circle" class="w-5 h-5"></i>
+                </button>
+                <button onclick="openResetModal()" class="p-2 rounded-full hover:bg-rakuten-dark active:scale-95 transition" title="データリセット">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+        <!-- 1. 実質使えるお金（メインダッシュボードカード） -->
+        <section class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="bg-gradient-to-br from-rakuten to-rakuten-dark p-5 text-white relative">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-medium text-red-100 flex items-center gap-1">
+                        <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                        今、実質使えるお金（カード引落前）
+                    </span>
+                    <span id="statusBadge" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-medium">
+                        計算完了
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1 my-1">
+                    <span class="text-xl font-bold opacity-90">¥</span>
+                    <span id="realBalanceDisplay" class="text-4xl font-extrabold font-num tracking-tight">0</span>
+                </div>
+
+                <!-- 25日給与振込（小遣い分）反映後の見込サブカード -->
+                <div class="mt-3 pt-3 border-t border-white/20 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] text-red-100 flex items-center gap-1 font-medium">
+                            <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-emerald-300"></i>
+                            25日給料反映後の月末見込
+                        </span>
+                        <span id="salaryStatusSubtext" class="text-[10px] text-red-200 block mt-0.5">
+                            25日入金（+¥0）を合算した残高
+                        </span>
+                    </div>
+                    <div class="text-right">
+                        <span id="afterSalaryBalanceDisplay" class="text-xl font-extrabold font-num text-emerald-200">¥0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 計算内訳バー -->
+            <div class="p-4 bg-white space-y-2 text-sm">
+                <div class="flex items-center justify-between text-gray-700">
+                    <span class="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                        楽天銀行 現在の残高
+                    </span>
+                    <span id="summaryBankBalance" class="font-num font-bold text-gray-800">¥0</span>
+                </div>
+                <div class="flex items-center justify-between text-gray-700">
+                    <span class="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        デビット未反映（<span id="pendingCountBadge">0</span>件）
+                    </span>
+                    <span id="summaryPendingDebit" class="font-num font-bold text-amber-600">- ¥0</span>
+                </div>
+                <div id="summaryCardsContainer" class="space-y-1.5">
+                    <!-- JSで登録済みクレジットカード全件の内訳を自動描画 -->
+                </div>
+                <div class="pt-1.5 border-t border-dashed border-gray-200 flex items-center justify-between text-gray-700">
+                    <span class="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        25日 給与振込（小遣い分）
+                    </span>
+                    <span id="summarySalaryPending" class="font-num font-bold text-emerald-600">+ ¥0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 楽天銀行残高 ＆ 25日給与振込 -->
+        <section class="grid grid-cols-1 gap-3">
+            <!-- 楽天銀行残高カード -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="landmark" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xs font-bold text-gray-800">楽天銀行の現在残高</h2>
+                            <p class="text-[10px] text-gray-400" id="bankUpdatedAt">アプリに表示されている残高を入力</p>
+                        </div>
+                    </div>
+                    <button onclick="openEditBankModal()" class="text-xs bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold px-3 py-2 rounded-xl flex items-center gap-1 active:scale-95 transition">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        残高を更新
+                    </button>
+                </div>
+                <div class="flex items-baseline justify-end pt-1 border-t border-gray-50">
+                    <span class="text-xs text-gray-500 mr-1">現在残高:</span>
+                    <span id="cardBankBalance" class="text-xl font-extrabold font-num text-gray-900">¥0</span>
+                </div>
+            </div>
+
+            <!-- 25日 給与振込（小遣い分）カード -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="banknote" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h2 class="text-xs font-bold text-gray-800">給与振込（小遣い分）</h2>
+                                <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded">毎月25日</span>
+                            </div>
+                            <p class="text-[10px] text-gray-400" id="salaryStatusDesc">入金予定として月末見込にプラスされます</p>
+                        </div>
+                    </div>
+                    <button onclick="openEditSalaryModal()" class="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 font-bold px-2.5 py-2 rounded-xl active:scale-95 transition">
+                        金額設定
+                    </button>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-gray-50">
+                    <div id="salaryActionArea">
+                        <!-- JSで「25日入金済にする」または「今月入金済（来月用にリセット）」ボタンを描画 -->
+                    </div>
+                    <div class="flex items-baseline">
+                        <span class="text-xs text-gray-500 mr-1" id="salaryAmountLabel">入金予定:</span>
+                        <span id="cardSalaryAmount" class="text-xl font-extrabold font-num text-emerald-600">+¥0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2.5 クレジットカード引き落とし管理（動的追加・編集・スクショ読込対応） -->
+        <section class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                        <i data-lucide="credit-card" class="w-4 h-4 text-rakuten"></i>
+                        クレジットカード引落予定
+                    </h2>
+                    <p class="text-[10px] text-gray-500">
+                        合計 <span id="totalCardsAmountLabel" class="font-num font-bold text-gray-800">¥0</span> を残高から差し引き中
+                    </p>
+                </div>
+                <button onclick="openAddCardModal()" class="text-xs bg-gray-900 hover:bg-gray-800 text-white font-bold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1 active:scale-95 transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    カードを新規追加
+                </button>
+            </div>
+
+            <!-- 共通スクショOCRファイル入力 -->
+            <input type="file" id="dynamicCardScreenshotInput" accept="image/*" class="hidden" onchange="handleDynamicCardScreenshot(event)">
+
+            <!-- カード一覧コンテナ -->
+            <div id="creditCardsListContainer" class="grid grid-cols-1 gap-3">
+                <!-- JSで楽天カード・セゾンカード・新規追加カードを動的に描画 -->
+            </div>
+        </section>
+
+        <!-- 3. デビット未反映リスト（レシート登録＆消込管理） -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                        <i data-lucide="receipt" class="w-4 h-4 text-amber-500"></i>
+                        デビット未反映リスト
+                    </h2>
+                    <p class="text-[11px] text-gray-500 mt-0.5">
+                        銀行明細に載ったら「反映済」を押して消込します
+                    </p>
+                </div>
+                <button onclick="openHistoryModal()" class="text-[11px] text-gray-500 underline hover:text-gray-800 py-1">
+                    消込履歴
+                </button>
+            </div>
+
+            <!-- 二重計上防止のミニガイド -->
+            <div class="bg-amber-50 border border-amber-200/70 rounded-xl p-2.5 mb-3 flex items-start gap-2">
+                <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                <p class="text-[11px] text-amber-900 leading-relaxed">
+                    <strong>二重引き落とし防止：</strong>楽天銀行アプリに利用履歴が反映され、銀行残高が減ったら右側の<span class="inline-block bg-emerald-600 text-white text-[10px] px-1.5 py-0.2 rounded font-bold mx-0.5">反映済</span>を押してください。
+                </p>
+            </div>
+
+            <!-- 未反映アイテム一覧コンテナ -->
+            <div id="pendingListContainer" class="space-y-2.5">
+                <!-- JSで動的に描画 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 下部固定アクションバー（レシート撮影 ＆ 手入力） -->
+    <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-gray-200 p-3 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div class="max-w-md mx-auto flex items-center gap-2.5">
+            <!-- カメラ起動＆画像選択用 input -->
+            <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptImage(event)">
+            <input type="file" id="receiptGalleryInput" accept="image/*" class="hidden" onchange="handleReceiptImage(event)">
+
+            <!-- メインボタン：レシート撮影 -->
+            <button onclick="document.getElementById('receiptCameraInput').click()" class="flex-1 bg-rakuten hover:bg-rakuten-dark text-white font-bold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+                <span class="text-sm">レシート撮影</span>
+            </button>
+
+            <!-- サブボタン：アルバムから選択 -->
+            <button onclick="document.getElementById('receiptGalleryInput').click()" class="bg-red-50 hover:bg-red-100 text-rakuten border border-rakuten-border font-bold py-3.5 px-3 rounded-xl flex items-center justify-center gap-1 active:scale-[0.98] transition" title="保存済み画像から選ぶ">
+                <i data-lucide="image" class="w-5 h-5"></i>
+                <span class="text-xs">画像</span>
+            </button>
+
+            <!-- サブボタン：手入力 -->
+            <button onclick="openAddDebitModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-3.5 px-3.5 rounded-xl flex items-center justify-center gap-1 active:scale-[0.98] transition">
+                <i data-lucide="plus" class="w-5 h-5"></i>
+                <span class="text-xs">手入力</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル群 ==================== -->
+
+    <!-- 1. OCR解析中ローディングオーバーレイ -->
+    <div id="ocrLoadingOverlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex-col items-center justify-center p-6 text-white">
+        <div class="relative w-16 h-16 flex items-center justify-center mb-4">
+            <div class="absolute inset-0 rounded-full bg-rakuten animate-pulse-ring"></div>
+            <div class="w-14 h-14 rounded-full bg-rakuten flex items-center justify-center shadow-lg">
+                <i data-lucide="scan-text" class="w-7 h-7 text-white animate-pulse"></i>
+            </div>
+        </div>
+        <h3 id="ocrLoadingTitle" class="text-lg font-bold mb-1">レシートを読み取り中...</h3>
+        <p id="ocrLoadingDesc" class="text-xs text-gray-300 text-center max-w-xs mb-4">
+            文字認識エンジンを起動しています（初回は数秒かかります）
+        </p>
+        <div class="w-64 bg-gray-700 rounded-full h-2 overflow-hidden">
+            <div id="ocrProgressBar" class="bg-rakuten h-full transition-all duration-300" style="width: 15%"></div>
+        </div>
+        <span id="ocrProgressText" class="text-xs font-num text-gray-300 mt-2">15%</span>
+    </div>
+
+    <!-- 2. デビット利用登録・OCR結果確認モーダル -->
+    <div id="debitModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                <h3 id="debitModalTitle" class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-5 h-5 text-rakuten"></i>
+                    デビット利用を追加
+                </h3>
+                <button onclick="closeModal('debitModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- OCR抽出結果の通知バナー（OCR経由の時のみ表示） -->
+            <div id="ocrResultBanner" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 text-xs text-blue-900">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
+                        画像から自動読み取りしました
+                    </span>
+                    <button type="button" onclick="toggleRawOcrText()" class="underline text-blue-700 text-[11px]">
+                        認識文字を見る
+                    </button>
+                </div>
+                <p class="text-[11px] text-blue-700">金額や店名がズレている場合は修正して登録してください。</p>
+                <pre id="rawOcrTextBox" class="hidden mt-2 p-2 bg-white rounded border border-blue-100 text-[10px] text-gray-600 max-h-24 overflow-y-auto whitespace-pre-wrap"></pre>
+            </div>
+
+            <form id="debitForm" onsubmit="saveDebitItem(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">金額（円） <span class="text-rakuten">*</span></label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold">¥</span>
+                        <input type="number" id="inputDebitAmount" required min="1" inputmode="numeric" placeholder="例: 1580"
+                            class="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-xl font-extrabold font-num focus:ring-2 focus:ring-rakuten focus:border-rakuten outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">お店・利用先</label>
+                    <input type="text" id="inputDebitStore" placeholder="例: セブン-イレブン、スーパーなど"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-rakuten focus:border-rakuten outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">利用日</label>
+                    <input type="date" id="inputDebitDate"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-num focus:ring-2 focus:ring-rakuten focus:border-rakuten outline-none">
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('debitModal')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="w-2/3 py-3 rounded-xl bg-rakuten text-white font-bold text-sm shadow-md hover:bg-rakuten-dark">
+                        未反映リストに追加
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. 楽天銀行残高 編集モーダル -->
+    <div id="bankModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="landmark" class="w-5 h-5 text-blue-600"></i>
+                    楽天銀行の現在残高を更新
+                </h3>
+                <button onclick="closeModal('bankModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">
+                楽天銀行アプリに表示されている現在の普通預金残高を入力してください。
+            </p>
+            <form onsubmit="saveBankBalance(event)" class="space-y-4">
+                <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold">¥</span>
+                    <input type="number" id="inputBankBalance" required min="0" inputmode="numeric"
+                        class="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-2xl font-extrabold font-num focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('bankModal')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="w-2/3 py-3 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-md hover:bg-blue-700">
+                        残高を保存する
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. クレジットカード 新規追加・編集モーダル -->
+    <div id="cardModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                <h3 id="cardModalTitle" class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="credit-card" class="w-5 h-5 text-rakuten"></i>
+                    クレジットカード設定
+                </h3>
+                <button onclick="closeModal('cardModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div id="cardOcrBanner" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 mb-3 text-xs text-blue-900">
+                <p class="font-bold flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
+                    スクショから請求金額を抽出しました
+                </p>
+                <p class="text-[11px] mt-0.5">金額が合っているか確認して保存してください。</p>
+            </div>
+
+            <form onsubmit="saveCardForm(event)" class="space-y-4">
+                <input type="hidden" id="editingCardId" value="">
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">カード名 <span class="text-rakuten">*</span></label>
+                    <input type="text" id="inputCardName" required placeholder="例: 三井住友カード、PayPayカード、JCBなど"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-gray-800 focus:border-gray-800 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">引落予定額（円）</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold">¥</span>
+                        <input type="number" id="inputCardAmount" required min="0" inputmode="numeric" placeholder="0"
+                            class="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-2xl font-extrabold font-num focus:ring-2 focus:ring-gray-800 focus:border-gray-800 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">引き落とし日メモ</label>
+                    <input type="text" id="inputCardDueNote" placeholder="例: 毎月27日引落、毎月10日引落"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-gray-800 focus:border-gray-800 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1.5">カード識別カラー</label>
+                    <input type="hidden" id="inputCardColor" value="rakuten">
+                    <div id="cardColorPicker" class="flex items-center gap-2.5">
+                        <button type="button" data-color="rakuten" onclick="selectCardColor('rakuten')" class="w-8 h-8 rounded-full bg-[#BF0000] ring-2 ring-offset-2 ring-gray-900 transition" title="レッド"></button>
+                        <button type="button" data-color="saison" onclick="selectCardColor('saison')" class="w-8 h-8 rounded-full bg-[#004098] opacity-70 hover:opacity-100 transition" title="ブルー"></button>
+                        <button type="button" data-color="emerald" onclick="selectCardColor('emerald')" class="w-8 h-8 rounded-full bg-emerald-600 opacity-70 hover:opacity-100 transition" title="グリーン"></button>
+                        <button type="button" data-color="purple" onclick="selectCardColor('purple')" class="w-8 h-8 rounded-full bg-purple-600 opacity-70 hover:opacity-100 transition" title="パープル"></button>
+                        <button type="button" data-color="amber" onclick="selectCardColor('amber')" class="w-8 h-8 rounded-full bg-amber-500 opacity-70 hover:opacity-100 transition" title="オレンジ"></button>
+                        <button type="button" data-color="slate" onclick="selectCardColor('slate')" class="w-8 h-8 rounded-full bg-slate-700 opacity-70 hover:opacity-100 transition" title="ブラック"></button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeModal('cardModal')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">
+                        キャンセル
+                    </button>
+                    <button type="submit" id="saveCardBtn" class="w-2/3 py-3 rounded-xl bg-gray-900 text-white font-bold text-sm shadow-md hover:bg-gray-800">
+                        保存する
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4.2 カード削除確認モーダル（confirm()不使用のカスタムモーダル） -->
+    <div id="deleteCardConfirmModal" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center gap-2 text-red-600 mb-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                <h3 class="text-base font-bold text-gray-900">カードの削除確認</h3>
+            </div>
+            <p class="text-xs text-gray-600 mb-4 leading-relaxed">
+                「<span id="deleteTargetCardName" class="font-bold text-gray-900"></span>」をリストから削除しますか？
+            </p>
+            <input type="hidden" id="deleteTargetCardId" value="">
+            <div class="flex gap-2">
+                <button type="button" onclick="closeModal('deleteCardConfirmModal')" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold text-xs">
+                    キャンセル
+                </button>
+                <button type="button" onclick="executeDeleteCard()" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs shadow-sm hover:bg-red-700">
+                    削除する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4.5 25日 給与振込（小遣い分）編集モーダル -->
+    <div id="salaryModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="banknote" class="w-5 h-5 text-emerald-600"></i>
+                    25日 給与振込（小遣い分）設定
+                </h3>
+                <button onclick="closeModal('salaryModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">
+                毎月25日に楽天銀行へ振り込まれる金額を設定します。27日のカード引き落とし前の資金見込みに自動加算されます。
+            </p>
+            <form onsubmit="saveSalarySettings(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">毎月の振込額（円）</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold">¥</span>
+                        <input type="number" id="inputSalaryAmount" required min="0" inputmode="numeric"
+                            class="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-2xl font-extrabold font-num focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                    </div>
+                </div>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer">
+                    <input type="checkbox" id="inputSalaryReceived" class="w-4 h-4 text-emerald-600 rounded">
+                    <span class="text-xs font-bold text-gray-700">今月の25日分はすでに入金済み（銀行残高に反映済）</span>
+                </label>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('salaryModal')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="w-2/3 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-md hover:bg-emerald-700">
+                        設定を保存する
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. 消込履歴モーダル -->
+    <div id="historyModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3 shrink-0">
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
+                    銀行に反映済みの履歴
+                </h3>
+                <button onclick="closeModal('historyModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3 shrink-0">
+                すでに銀行残高から引き落とされたとして消込済みの項目です。間違えて消した場合は「未反映に戻す」ができます。
+            </p>
+            <div id="historyListContainer" class="space-y-2 overflow-y-auto flex-1 pr-1">
+                <!-- JSで描画 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 使い方ガイドモーダル -->
+    <div id="helpModal" class="fixed inset-0 bg-black/60 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-5 h-5 text-rakuten"></i>
+                    使い方＆スマホアプリ化の手順
+                </h3>
+                <button onclick="closeModal('helpModal')" class="p-1.5 rounded-full bg-gray-100 text-gray-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs text-gray-700 leading-relaxed">
+                <div class="bg-gray-50 p-3.5 rounded-xl space-y-1.5">
+                    <h4 class="font-bold text-gray-900 text-sm">1. デビットを使ったらレシート撮影</h4>
+                    <p>買い物したら下の<strong>「レシート撮影」</strong>ボタンでパシャッと撮るだけ。自動で金額と店名を読み取り、銀行残高から仮差し引きします。</p>
+                </div>
+
+                <div class="bg-gray-50 p-3.5 rounded-xl space-y-1.5">
+                    <h4 class="font-bold text-gray-900 text-sm">2. 銀行アプリに反映されたら「反映済」</h4>
+                    <p>数日後、楽天銀行の明細にデビット利用が載ったら、銀行残高を最新に更新し、リストの<span class="bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold text-[10px]">反映済</span>ボタンを押します。これで二重計算を防ぎます。</p>
+                </div>
+
+                <div class="bg-gray-50 p-3.5 rounded-xl space-y-1.5">
+                    <h4 class="font-bold text-gray-900 text-sm">3. 楽天カードのスクショ取込</h4>
+                    <p>楽天カードアプリやe-NAVIの「今月のお支払い金額」画面をスクショし、<strong>「スクショ読込」</strong>から選ぶと引落予定額を自動セットできます。</p>
+                </div>
+
+                <div class="bg-rakuten-light border border-rakuten-border p-3.5 rounded-xl space-y-1.5">
+                    <h4 class="font-bold text-rakuten text-sm flex items-center gap-1">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                        スマホのホーム画面に追加してアプリ化
+                    </h4>
+                    <p><strong>iPhone (Safari):</strong> 画面下の共有ボタン（四角から上矢印）→「ホーム画面に追加」をタップ。</p>
+                    <p><strong>Android (Chrome):</strong> 右上の「︙」メニュー →「ホーム画面に追加」または「アプリをインストール」をタップ。</p>
+                    <p class="text-[11px] text-gray-500 mt-1">※データはお使いのスマホ本体内に自動保存され、外部サーバーには送信されません。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. データリセット確認モーダル -->
+    <div id="resetModal" class="fixed inset-0 bg-black/60 z-40 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+            <h3 class="text-base font-bold text-gray-900 mb-2">データの初期化</h3>
+            <p class="text-xs text-gray-600 mb-4 leading-relaxed">
+                現在の残高や未反映リストをリセットします。用途に合わせて選択してください。
+            </p>
+            <div class="space-y-2">
+                <button onclick="resetAllToZero()" class="w-full py-2.5 px-4 rounded-xl bg-rakuten text-white font-bold text-xs hover:bg-rakuten-dark">
+                    すべて0円・空にして最初から始める
+                </button>
+                <button onclick="resetToSampleData()" class="w-full py-2.5 px-4 rounded-xl bg-gray-100 text-gray-800 font-bold text-xs hover:bg-gray-200">
+                    サンプルデータに戻す
+                </button>
+                <button onclick="closeModal('resetModal')" class="w-full py-2.5 px-4 rounded-xl text-gray-500 font-bold text-xs">
+                    キャンセル
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 bg-gray-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2 whitespace-nowrap">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">保存しました</span>
+    </div>
+
+    <!-- ==================== JavaScript ロジック ==================== -->
+    <script>
+        // LocalStorage キー（動的カード配列対応 v3）
+        const STORAGE_KEY = 'rakuten_real_balance_app_v3';
+
+        // カード識別カラー定義
+        const CARD_COLOR_THEMES = {
+            rakuten: {
+                dot: 'bg-[#BF0000]',
+                iconBg: 'bg-red-50 text-[#BF0000]',
+                badge: 'bg-red-50 text-[#BF0000] border border-red-200',
+                scanBtn: 'bg-[#BF0000] hover:bg-[#990000] text-white',
+                amountText: 'text-[#BF0000]'
+            },
+            saison: {
+                dot: 'bg-[#004098]',
+                iconBg: 'bg-blue-50 text-[#004098]',
+                badge: 'bg-blue-50 text-[#004098] border border-blue-200',
+                scanBtn: 'bg-[#004098] hover:bg-[#002D6B] text-white',
+                amountText: 'text-[#004098]'
+            },
+            emerald: {
+                dot: 'bg-emerald-600',
+                iconBg: 'bg-emerald-50 text-emerald-700',
+                badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+                scanBtn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                amountText: 'text-emerald-700'
+            },
+            purple: {
+                dot: 'bg-purple-600',
+                iconBg: 'bg-purple-50 text-purple-700',
+                badge: 'bg-purple-50 text-purple-700 border border-purple-200',
+                scanBtn: 'bg-purple-600 hover:bg-purple-700 text-white',
+                amountText: 'text-purple-700'
+            },
+            amber: {
+                dot: 'bg-amber-500',
+                iconBg: 'bg-amber-50 text-amber-700',
+                badge: 'bg-amber-50 text-amber-800 border border-amber-200',
+                scanBtn: 'bg-amber-600 hover:bg-amber-700 text-white',
+                amountText: 'text-amber-700'
+            },
+            slate: {
+                dot: 'bg-slate-800',
+                iconBg: 'bg-slate-100 text-slate-800',
+                badge: 'bg-slate-100 text-slate-800 border border-slate-300',
+                scanBtn: 'bg-slate-800 hover:bg-slate-900 text-white',
+                amountText: 'text-slate-900'
+            }
+        };
+
+        // スクショOCR対象の一時保持ID
+        let pendingScreenshotCardId = null;
+
+        // アプリ状態管理
+        let appState = {
+            bankBalance: 120000,
+            bankUpdatedAt: 'サンプルデータ',
+            salaryAmount: 50000,
+            salaryReceivedThisMonth: false,
+            creditCards: [],
+            pendingDebits: [],
+            clearedDebits: []
+        };
+
+        // 今日の日付文字列 (YYYY-MM-DD)
+        function getTodayStr() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 現在時刻文字列 (MM/DD HH:mm)
+        function getNowTimeStr() {
+            const d = new Date();
+            return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 更新`;
+        }
+
+        // 初期サンプルデータ生成
+        function createSampleState() {
+            const today = getTodayStr();
+            return {
+                bankBalance: 115000,
+                bankUpdatedAt: 'サンプル表示中',
+                salaryAmount: 50000,
+                salaryReceivedThisMonth: false,
+                creditCards: [
+                    {
+                        id: 'card-rakuten',
+                        name: '楽天カード',
+                        dueNote: '毎月27日引落',
+                        amount: 64800,
+                        color: 'rakuten',
+                        updatedAt: 'e-NAVIスクショ読込OK'
+                    },
+                    {
+                        id: 'card-saison',
+                        name: 'セゾンカード',
+                        dueNote: '毎月4日引落',
+                        amount: 22500,
+                        color: 'saison',
+                        updatedAt: 'Portalスクショ読込OK'
+                    }
+                ],
+                pendingDebits: [
+                    {
+                        id: 'sample-1',
+                        date: today,
+                        store: 'イオンモール 食料品',
+                        amount: 4280
+                    },
+                    {
+                        id: 'sample-2',
+                        date: today,
+                        store: 'セブン-イレブン',
+                        amount: 860
+                    }
+                ],
+                clearedDebits: []
+            };
+        }
+
+        // データの読み込み（v2/v1のデータがあれば自動移行）
+        function loadState() {
+            try {
+                const rawV3 = localStorage.getItem(STORAGE_KEY);
+                if (rawV3) {
+                    const parsed = JSON.parse(rawV3);
+                    appState = {
+                        ...createSampleState(),
+                        ...parsed,
+                        creditCards: Array.isArray(parsed.creditCards) ? parsed.creditCards : []
+                    };
+                    return;
+                }
+
+                const rawV2 = localStorage.getItem('rakuten_real_balance_app_v2');
+                if (rawV2) {
+                    const old = JSON.parse(rawV2);
+                    appState = {
+                        bankBalance: old.bankBalance ?? 0,
+                        bankUpdatedAt: old.bankUpdatedAt ?? '',
+                        salaryAmount: old.salaryAmount ?? 0,
+                        salaryReceivedThisMonth: Boolean(old.salaryReceivedThisMonth),
+                        creditCards: [
+                            {
+                                id: 'card-rakuten',
+                                name: '楽天カード',
+                                dueNote: '毎月27日引落',
+                                amount: old.rakutenCardAmount ?? 0,
+                                color: 'rakuten',
+                                updatedAt: old.rakutenUpdatedAt ?? ''
+                            },
+                            {
+                                id: 'card-saison',
+                                name: 'セゾンカード',
+                                dueNote: old.saisonDueNote || '毎月4日引落',
+                                amount: old.saisonCardAmount ?? 0,
+                                color: 'saison',
+                                updatedAt: old.saisonUpdatedAt ?? ''
+                            }
+                        ],
+                        pendingDebits: old.pendingDebits || [],
+                        clearedDebits: old.clearedDebits || []
+                    };
+                    saveState();
+                    return;
+                }
+
+                appState = createSampleState();
+                saveState();
+            } catch (e) {
+                console.error('Storage load error:', e);
+                appState = createSampleState();
+            }
+        }
+
+        // データの保存
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Storage save error:', e);
+                showToast('保存に失敗しました（容量不足など）');
+            }
+        }
+
+        // 金額フォーマット
+        function formatYen(num) {
+            return Number(num || 0).toLocaleString('ja-JP');
+        }
+
+        // UI全体の再描画
+        function renderUI() {
+            const pendingTotal = appState.pendingDebits.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+            const cardsTotal = (appState.creditCards || []).reduce((sum, card) => sum + Number(card.amount || 0), 0);
+            const pendingSalary = appState.salaryReceivedThisMonth ? 0 : Number(appState.salaryAmount || 0);
+
+            // 1. 今、実質使えるお金（カード引落前）
+            const realBalance = Number(appState.bankBalance) - pendingTotal - cardsTotal;
+            // 2. 25日給料反映後の月末見込
+            const afterSalaryBalance = realBalance + pendingSalary;
+
+            // メイン実質残高
+            const realEl = document.getElementById('realBalanceDisplay');
+            realEl.textContent = formatYen(realBalance);
+
+            // 25日給料反映後の月末見込表示
+            const afterSalaryEl = document.getElementById('afterSalaryBalanceDisplay');
+            afterSalaryEl.textContent = `¥${formatYen(afterSalaryBalance)}`;
+            afterSalaryEl.className = afterSalaryBalance < 0
+                ? 'text-xl font-extrabold font-num text-yellow-300'
+                : 'text-xl font-extrabold font-num text-emerald-200';
+
+            const salarySubEl = document.getElementById('salaryStatusSubtext');
+            if (appState.salaryReceivedThisMonth) {
+                salarySubEl.textContent = '今月の25日分は銀行残高に合算済みです';
+            } else {
+                salarySubEl.textContent = `25日入金予定（+¥${formatYen(pendingSalary)}）を合算した見込`;
+            }
+
+            // ステータスバッジの色・文言調整
+            const badgeEl = document.getElementById('statusBadge');
+            if (afterSalaryBalance < 0) {
+                badgeEl.textContent = '月末赤字注意！';
+                badgeEl.className = 'text-[11px] bg-yellow-400 text-gray-900 px-2.5 py-0.5 rounded-full font-extrabold animate-pulse';
+            } else if (realBalance < 0) {
+                badgeEl.textContent = '25日入金待ち';
+                badgeEl.className = 'text-[11px] bg-amber-300 text-gray-900 px-2.5 py-0.5 rounded-full font-bold';
+            } else if (realBalance < 20000) {
+                badgeEl.textContent = '残りわずか';
+                badgeEl.className = 'text-[11px] bg-amber-200 text-gray-900 px-2.5 py-0.5 rounded-full font-bold';
+            } else {
+                badgeEl.textContent = '引落OK・安全圏';
+                badgeEl.className = 'text-[11px] bg-white/20 text-white px-2 py-0.5 rounded-full font-medium';
+            }
+
+            // 内訳表示（銀行・デビット・全クレジットカード・25日給与）
+            document.getElementById('summaryBankBalance').textContent = `¥${formatYen(appState.bankBalance)}`;
+            document.getElementById('pendingCountBadge').textContent = appState.pendingDebits.length;
+            document.getElementById('summaryPendingDebit').textContent = `- ¥${formatYen(pendingTotal)}`;
+
+            const summaryCardsContainer = document.getElementById('summaryCardsContainer');
+            if (!appState.creditCards || appState.creditCards.length === 0) {
+                summaryCardsContainer.innerHTML = `
+                    <div class="flex items-center justify-between text-gray-400">
+                        <span class="text-xs">クレジットカード登録なし</span>
+                        <span class="font-num font-bold">- ¥0</span>
+                    </div>
+                `;
+            } else {
+                summaryCardsContainer.innerHTML = appState.creditCards.map(card => {
+                    const theme = CARD_COLOR_THEMES[card.color] || CARD_COLOR_THEMES.rakuten;
+                    const dueText = card.dueNote ? `（${escapeHtml(card.dueNote)}）` : '';
+                    return `
+                        <div class="flex items-center justify-between text-gray-700">
+                            <span class="flex items-center gap-1.5 text-xs font-medium text-gray-500 truncate pr-2">
+                                <span class="w-2 h-2 rounded-full shrink-0 ${theme.dot}"></span>
+                                <span class="truncate">${escapeHtml(card.name)}${dueText}</span>
+                            </span>
+                            <span class="font-num font-bold shrink-0 ${theme.amountText}">- ¥${formatYen(card.amount)}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('totalCardsAmountLabel').textContent = `¥${formatYen(cardsTotal)}`;
+
+            document.getElementById('summarySalaryPending').textContent = appState.salaryReceivedThisMonth
+                ? '入金済（残高に含む）'
+                : `+ ¥${formatYen(pendingSalary)}`;
+
+            // 銀行カード表示
+            document.getElementById('cardBankBalance').textContent = `¥${formatYen(appState.bankBalance)}`;
+            document.getElementById('bankUpdatedAt').textContent = appState.bankUpdatedAt || '';
+
+            // 25日給与振込カード表示
+            const salaryActionArea = document.getElementById('salaryActionArea');
+            const cardSalaryAmount = document.getElementById('cardSalaryAmount');
+            const salaryAmountLabel = document.getElementById('salaryAmountLabel');
+            const salaryStatusDesc = document.getElementById('salaryStatusDesc');
+
+            if (appState.salaryReceivedThisMonth) {
+                salaryAmountLabel.textContent = '今月分:';
+                cardSalaryAmount.textContent = `入金済 (¥${formatYen(appState.salaryAmount)})`;
+                cardSalaryAmount.className = 'text-base font-extrabold font-num text-gray-400';
+                salaryStatusDesc.textContent = '今月の25日分は銀行残高に加算済みです';
+                salaryActionArea.innerHTML = `
+                    <button onclick="resetSalaryForNextMonth()" class="text-[11px] text-gray-600 bg-gray-100 hover:bg-gray-200 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 transition">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                        来月用に戻す（未入金）
+                    </button>
+                `;
+            } else {
+                salaryAmountLabel.textContent = '25日予定:';
+                cardSalaryAmount.textContent = `+¥${formatYen(appState.salaryAmount)}`;
+                cardSalaryAmount.className = 'text-xl font-extrabold font-num text-emerald-600';
+                salaryStatusDesc.textContent = '25日になったら「入金済にする」で残高へ加算';
+                salaryActionArea.innerHTML = `
+                    <button onclick="markSalaryAsReceived()" class="text-[11px] text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg font-bold shadow-sm flex items-center gap-1 active:scale-95 transition">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        25日入金済にする
+                    </button>
+                `;
+            }
+
+            // クレジットカード一覧描画
+            renderCreditCardsList();
+
+            // 未反映デビットリスト描画
+            renderPendingList();
+            lucide.createIcons();
+        }
+
+        // クレジットカード一覧の動的描画
+        function renderCreditCardsList() {
+            const container = document.getElementById('creditCardsListContainer');
+            if (!appState.creditCards || appState.creditCards.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-gray-300">
+                        <p class="text-xs font-bold text-gray-600">クレジットカードが登録されていません</p>
+                        <p class="text-[11px] text-gray-400 mt-1 mb-3">右上の「＋ カードを新規追加」から引き落とし予定のカードを追加できます</p>
+                        <button onclick="openAddCardModal()" class="inline-flex items-center gap-1 text-xs bg-gray-900 text-white font-bold px-4 py-2 rounded-xl">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            カードを追加する
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = appState.creditCards.map(card => {
+                const theme = CARD_COLOR_THEMES[card.color] || CARD_COLOR_THEMES.rakuten;
+                const dueBadgeHtml = card.dueNote
+                    ? `<span class="text-[10px] ${theme.badge} font-bold px-1.5 py-0.2 rounded shrink-0">${escapeHtml(card.dueNote)}</span>`
+                    : '';
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-8 h-8 rounded-xl ${theme.iconBg} flex items-center justify-center shrink-0">
+                                    <i data-lucide="credit-card" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h3 class="text-xs font-bold text-gray-900 truncate">${escapeHtml(card.name)}</h3>
+                                        ${dueBadgeHtml}
+                                    </div>
+                                    <p class="text-[10px] text-gray-400 truncate mt-0.5">${escapeHtml(card.updatedAt || '金額を入力またはスクショ読込')}</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="triggerCardScreenshot('${card.id}')" class="text-xs ${theme.scanBtn} font-bold px-2.5 py-2 rounded-xl flex items-center gap-1 shadow-sm active:scale-95 transition" title="利用明細スクショから金額読込">
+                                    <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                                    <span>スクショ</span>
+                                </button>
+                                <button onclick="openEditCardModal('${card.id}')" class="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 font-bold px-2.5 py-2 rounded-xl active:scale-95 transition" title="金額・カード名・引落日を編集">
+                                    編集
+                                </button>
+                                <button onclick="confirmDeleteCard('${card.id}')" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition" title="このカードを削除">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-gray-50">
+                            <button onclick="clearCreditCardWithdrawal('${card.id}')" class="text-[11px] text-gray-500 hover:text-emerald-700 bg-gray-50 hover:bg-emerald-50 border border-gray-200 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                引落済（0円にする）
+                            </button>
+                            <div class="flex items-baseline">
+                                <span class="text-xs text-gray-500 mr-1">引落予定:</span>
+                                <span class="text-xl font-extrabold font-num ${theme.amountText}">¥${formatYen(card.amount)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 未反映デビットリストの描画
+        function renderPendingList() {
+            const container = document.getElementById('pendingListContainer');
+            if (appState.pendingDebits.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                        <p class="text-xs font-bold text-gray-500">未反映のデビット利用はありません</p>
+                        <p class="text-[11px] text-gray-400 mt-1">デビットを使ったら下の「レシート撮影」から登録できます</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = appState.pendingDebits.map(item => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 hover:border-gray-200 transition">
+                    <div class="min-w-0 flex-1 pr-2">
+                        <div class="flex items-center gap-1.5 text-[11px] text-gray-400 font-num">
+                            <span>${escapeHtml(item.date)}</span>
+                            <span class="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.2 rounded font-bold">未反映</span>
+                        </div>
+                        <p class="text-sm font-bold text-gray-800 truncate mt-0.5">${escapeHtml(item.store || '店舗名なし')}</p>
+                        <p class="text-base font-extrabold font-num text-gray-900 mt-0.5">¥${formatYen(item.amount)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="clearDebitItem('${item.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2.5 rounded-xl shadow-sm flex items-center gap-1 active:scale-95 transition" title="銀行明細に反映されたので消込する">
+                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            <span>反映済</span>
+                        </button>
+                        <button onclick="deleteDebitItem('${item.id}')" class="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition" title="削除">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // XSS対策用エスケープ
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // ==================== モーダル制御 ====================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openEditBankModal() {
+            document.getElementById('inputBankBalance').value = appState.bankBalance;
+            openModal('bankModal');
+            setTimeout(() => document.getElementById('inputBankBalance').focus(), 100);
+        }
+
+        function saveBankBalance(e) {
+            e.preventDefault();
+            const val = parseInt(document.getElementById('inputBankBalance').value, 10);
+            if (!isNaN(val) && val >= 0) {
+                appState.bankBalance = val;
+                appState.bankUpdatedAt = getNowTimeStr();
+                saveState();
+                renderUI();
+                closeModal('bankModal');
+                showToast('楽天銀行の残高を更新しました');
+            }
+        }
+
+        // 25日給与振込（小遣い分）モーダル＆アクション
+        function openEditSalaryModal() {
+            document.getElementById('inputSalaryAmount').value = appState.salaryAmount;
+            document.getElementById('inputSalaryReceived').checked = Boolean(appState.salaryReceivedThisMonth);
+            openModal('salaryModal');
+            setTimeout(() => document.getElementById('inputSalaryAmount').focus(), 100);
+        }
+
+        function saveSalarySettings(e) {
+            e.preventDefault();
+            const val = parseInt(document.getElementById('inputSalaryAmount').value, 10);
+            const received = document.getElementById('inputSalaryReceived').checked;
+            if (!isNaN(val) && val >= 0) {
+                appState.salaryAmount = val;
+                appState.salaryReceivedThisMonth = received;
+                saveState();
+                renderUI();
+                closeModal('salaryModal');
+                showToast('25日給与振込の設定を保存しました');
+            }
+        }
+
+        function markSalaryAsReceived() {
+            const amt = Number(appState.salaryAmount || 0);
+            if (amt <= 0) {
+                openEditSalaryModal();
+                return;
+            }
+            appState.bankBalance = Number(appState.bankBalance) + amt;
+            appState.bankUpdatedAt = `25日給与合算 (${getNowTimeStr()})`;
+            appState.salaryReceivedThisMonth = true;
+            saveState();
+            renderUI();
+            showToast(`25日分 +¥${formatYen(amt)} を銀行残高に加算しました`);
+        }
+
+        function resetSalaryForNextMonth() {
+            appState.salaryReceivedThisMonth = false;
+            saveState();
+            renderUI();
+            showToast('来月の25日入金予定に戻しました');
+        }
+
+        // カード識別カラー選択UIの更新
+        function selectCardColor(colorKey) {
+            document.getElementById('inputCardColor').value = colorKey;
+            const buttons = document.querySelectorAll('#cardColorPicker button');
+            buttons.forEach(btn => {
+                if (btn.dataset.color === colorKey) {
+                    btn.classList.remove('opacity-70');
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-gray-900');
+                } else {
+                    btn.classList.add('opacity-70');
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'ring-gray-900');
+                }
+            });
+        }
+
+        // 新規カード追加モーダルを開く
+        function openAddCardModal() {
+            document.getElementById('editingCardId').value = '';
+            document.getElementById('cardModalTitle').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-gray-900"></i> 新しいカードを追加`;
+            document.getElementById('inputCardName').value = '';
+            document.getElementById('inputCardAmount').value = '';
+            document.getElementById('inputCardDueNote').value = '毎月27日引落';
+            document.getElementById('cardOcrBanner').classList.add('hidden');
+            document.getElementById('saveCardBtn').textContent = 'カードを追加する';
+            selectCardColor('emerald');
+
+            openModal('cardModal');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('inputCardName').focus(), 100);
+        }
+
+        // 既存カード編集モーダルを開く（スクショOCR抽出値がある場合にも対応）
+        function openEditCardModal(cardId, extractedAmount = null) {
+            const card = appState.creditCards.find(c => c.id === cardId);
+            if (!card) return;
+
+            document.getElementById('editingCardId').value = card.id;
+            document.getElementById('cardModalTitle').innerHTML = `<i data-lucide="credit-card" class="w-5 h-5 text-gray-900"></i> カード設定を編集`;
+            document.getElementById('inputCardName').value = card.name;
+            document.getElementById('inputCardDueNote').value = card.dueNote || '';
+            document.getElementById('saveCardBtn').textContent = '変更を保存する';
+            selectCardColor(card.color || 'rakuten');
+
+            const banner = document.getElementById('cardOcrBanner');
+            if (extractedAmount !== null) {
+                document.getElementById('inputCardAmount').value = extractedAmount;
+                banner.classList.remove('hidden');
+            } else {
+                document.getElementById('inputCardAmount').value = card.amount;
+                banner.classList.add('hidden');
+            }
+
+            openModal('cardModal');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('inputCardAmount').focus(), 100);
+        }
+
+        // カード新規追加・編集フォーム保存
+        function saveCardForm(e) {
+            e.preventDefault();
+            const cardId = document.getElementById('editingCardId').value;
+            const name = document.getElementById('inputCardName').value.trim();
+            const amount = parseInt(document.getElementById('inputCardAmount').value || '0', 10);
+            const dueNote = document.getElementById('inputCardDueNote').value.trim();
+            const color = document.getElementById('inputCardColor').value || 'rakuten';
+
+            if (!name || isNaN(amount) || amount < 0) return;
+
+            if (cardId) {
+                // 既存カード更新
+                const target = appState.creditCards.find(c => c.id === cardId);
+                if (target) {
+                    target.name = name;
+                    target.amount = amount;
+                    target.dueNote = dueNote;
+                    target.color = color;
+                    target.updatedAt = getNowTimeStr();
+                }
+                showToast(`「${name}」を更新しました`);
+            } else {
+                // 新規カード追加
+                appState.creditCards.push({
+                    id: 'card-' + Date.now(),
+                    name,
+                    dueNote,
+                    amount,
+                    color,
+                    updatedAt: getNowTimeStr()
+                });
+                showToast(`「${name}」を追加しました`);
+            }
+
+            saveState();
+            renderUI();
+            closeModal('cardModal');
+        }
+
+        // カード引き落とし完了リセット（0円にする）
+        function clearCreditCardWithdrawal(cardId) {
+            const target = appState.creditCards.find(c => c.id === cardId);
+            if (!target) return;
+            target.amount = 0;
+            target.updatedAt = `引落済リセット (${getNowTimeStr()})`;
+            saveState();
+            renderUI();
+            showToast(`「${target.name}」の引落予定を0円にしました`);
+        }
+
+        // カード削除確認モーダル表示
+        function confirmDeleteCard(cardId) {
+            const target = appState.creditCards.find(c => c.id === cardId);
+            if (!target) return;
+            document.getElementById('deleteTargetCardId').value = target.id;
+            document.getElementById('deleteTargetCardName').textContent = target.name;
+            openModal('deleteCardConfirmModal');
+            lucide.createIcons();
+        }
+
+        // カード削除実行
+        function executeDeleteCard() {
+            const cardId = document.getElementById('deleteTargetCardId').value;
+            const target = appState.creditCards.find(c => c.id === cardId);
+            appState.creditCards = appState.creditCards.filter(c => c.id !== cardId);
+            saveState();
+            renderUI();
+            closeModal('deleteCardConfirmModal');
+            if (target) {
+                showToast(`「${target.name}」を削除しました`);
+            }
+        }
+
+        function openAddDebitModal(ocrData = null) {
+            const banner = document.getElementById('ocrResultBanner');
+            const rawBox = document.getElementById('rawOcrTextBox');
+            rawBox.classList.add('hidden');
+
+            if (ocrData) {
+                document.getElementById('debitModalTitle').innerHTML = `<i data-lucide="scan-line" class="w-5 h-5 text-rakuten"></i> レシート読み取り確認`;
+                document.getElementById('inputDebitAmount').value = ocrData.amount || '';
+                document.getElementById('inputDebitStore').value = ocrData.store || '';
+                document.getElementById('inputDebitDate').value = ocrData.date || getTodayStr();
+                rawBox.textContent = ocrData.rawText || '';
+                banner.classList.remove('hidden');
+            } else {
+                document.getElementById('debitModalTitle').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-rakuten"></i> デビット利用を手入力`;
+                document.getElementById('inputDebitAmount').value = '';
+                document.getElementById('inputDebitStore').value = '';
+                document.getElementById('inputDebitDate').value = getTodayStr();
+                banner.classList.add('hidden');
+            }
+
+            openModal('debitModal');
+            lucide.createIcons();
+            if (!ocrData || !ocrData.amount) {
+                setTimeout(() => document.getElementById('inputDebitAmount').focus(), 100);
+            }
+        }
+
+        function toggleRawOcrText() {
+            const box = document.getElementById('rawOcrTextBox');
+            box.classList.toggle('hidden');
+        }
+
+        function saveDebitItem(e) {
+            e.preventDefault();
+            const amount = parseInt(document.getElementById('inputDebitAmount').value, 10);
+            const store = document.getElementById('inputDebitStore').value.trim() || 'デビット利用';
+            const date = document.getElementById('inputDebitDate').value || getTodayStr();
+
+            if (!isNaN(amount) && amount > 0) {
+                appState.pendingDebits.unshift({
+                    id: 'debit-' + Date.now(),
+                    date,
+                    store,
+                    amount
+                });
+                saveState();
+                renderUI();
+                closeModal('debitModal');
+                showToast(`¥${formatYen(amount)} を未反映リストに追加しました`);
+            }
+        }
+
+        // 銀行に反映済み（消込処理）
+        function clearDebitItem(id) {
+            const idx = appState.pendingDebits.findIndex(item => item.id === id);
+            if (idx !== -1) {
+                const [item] = appState.pendingDebits.splice(idx, 1);
+                item.clearedAt = getNowTimeStr();
+                appState.clearedDebits.unshift(item);
+                // 履歴は最新30件まで保持
+                if (appState.clearedDebits.length > 30) {
+                    appState.clearedDebits.pop();
+                }
+                saveState();
+                renderUI();
+                showToast('銀行に反映済みとして消込しました');
+            }
+        }
+
+        // 未反映項目の削除
+        function deleteDebitItem(id) {
+            appState.pendingDebits = appState.pendingDebits.filter(item => item.id !== id);
+            saveState();
+            renderUI();
+            showToast('項目を削除しました');
+        }
+
+        // 消込履歴モーダル
+        function openHistoryModal() {
+            const container = document.getElementById('historyListContainer');
+            if (!appState.clearedDebits || appState.clearedDebits.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 text-center py-8">まだ消込済みの履歴はありません</p>`;
+            } else {
+                container.innerHTML = appState.clearedDebits.map(item => `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100">
+                        <div>
+                            <span class="text-[10px] text-gray-400 font-num">${escapeHtml(item.date)}（${escapeHtml(item.clearedAt || '消込済')}）</span>
+                            <p class="text-xs font-bold text-gray-700">${escapeHtml(item.store)}</p>
+                            <p class="text-sm font-extrabold font-num text-gray-500 line-through">¥${formatYen(item.amount)}</p>
+                        </div>
+                        <button onclick="restoreDebitItem('${item.id}')" class="text-[11px] bg-white border border-gray-300 text-gray-700 px-2.5 py-1.5 rounded-lg font-bold hover:bg-gray-100">
+                            未反映に戻す
+                        </button>
+                    </div>
+                `).join('');
+            }
+            openModal('historyModal');
+        }
+
+        // 履歴から未反映に戻す
+        function restoreDebitItem(id) {
+            const idx = appState.clearedDebits.findIndex(item => item.id === id);
+            if (idx !== -1) {
+                const [item] = appState.clearedDebits.splice(idx, 1);
+                delete item.clearedAt;
+                appState.pendingDebits.unshift(item);
+                saveState();
+                renderUI();
+                openHistoryModal();
+                showToast('未反映リストに戻しました');
+            }
+        }
+
+        function openHelpModal() { openModal('helpModal'); }
+        function openResetModal() { openModal('resetModal'); }
+
+        function resetAllToZero() {
+            appState = {
+                bankBalance: 0,
+                bankUpdatedAt: '未設定',
+                salaryAmount: 0,
+                salaryReceivedThisMonth: false,
+                creditCards: appState.creditCards.map(c => ({
+                    ...c,
+                    amount: 0,
+                    updatedAt: '未設定'
+                })),
+                pendingDebits: [],
+                clearedDebits: []
+            };
+            saveState();
+            renderUI();
+            closeModal('resetModal');
+            showToast('すべての金額・履歴を0円にリセットしました');
+        }
+
+        function resetToSampleData() {
+            appState = createSampleState();
+            saveState();
+            renderUI();
+            closeModal('resetModal');
+            showToast('サンプルデータを読み込みました');
+        }
+
+        // トースト表示
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // ==================== OCR（画像文字認識）処理 ====================
+
+        // 画像をリサイズ＆グレースケール・コントラスト強調してOCR精度を高める前処理
+        function preprocessImageForOCR(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        // 最大幅1400pxにスケーリング（大きすぎるとスマホで遅くなり、小さすぎると読めないため）
+                        const MAX_WIDTH = 1400;
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > MAX_WIDTH) {
+                            height = Math.round((height * MAX_WIDTH) / width);
+                            width = MAX_WIDTH;
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        // コントラスト強調処理
+                        const imgData = ctx.getImageData(0, 0, width, height);
+                        const data = imgData.data;
+                        const contrast = 1.25; // コントラスト係数
+                        const intercept = 128 * (1 - contrast);
+                        for (let i = 0; i < data.length; i += 4) {
+                            // グレースケール化
+                            const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                            const adjusted = Math.min(255, Math.max(0, gray * contrast + intercept));
+                            data[i] = data[i + 1] = data[i + 2] = adjusted;
+                        }
+                        ctx.putImageData(imgData, 0, 0);
+                        resolve(canvas.toDataURL('image/jpeg', 0.9));
+                    };
+                    img.onerror = reject;
+                    img.src = event.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ローディング表示更新
+        // 1. レシート撮影・画像選択の解析ハンドラ
+        async function handleReceiptImage(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+
+            showOcrLoading('レシートを読み取り中...', '文字認識エンジンで金額・店名・日付を抽出しています');
+            try {
+                const processedDataUrl = await preprocessImageForOCR(file);
+                const text = await runTesseractOCR(processedDataUrl);
+                const parsed = parseReceiptText(text);
+                hideOcrLoading();
+                openAddDebitModal(parsed);
+            } catch (err) {
+                console.error('Receipt OCR Error:', err);
+                hideOcrLoading();
+                showToast('読み取りに失敗しました。手入力で登録してください');
+                openAddDebitModal();
+            }
+        }
+
+        // 2. クレジットカード明細スクショの選択トリガー
+        function triggerCardScreenshot(cardId) {
+            pendingScreenshotCardId = cardId;
+            document.getElementById('dynamicCardScreenshotInput').click();
+        }
+
+        // 2.5 クレジットカード明細スクショの解析ハンドラ（全カード共通）
+        async function handleDynamicCardScreenshot(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            const cardId = pendingScreenshotCardId;
+            if (!file || !cardId) return;
+
+            const card = appState.creditCards.find(c => c.id === cardId);
+            const cardLabel = card ? card.name : 'カード';
+
+            showOcrLoading(`${cardLabel}画面を解析中...`, '今月の支払い予定金額を探しています');
+            try {
+                const processedDataUrl = await preprocessImageForOCR(file);
+                const text = await runTesseractOCR(processedDataUrl);
+                const amount = parseCardScreenshotText(text);
+                hideOcrLoading();
+
+                if (amount) {
+                    openEditCardModal(cardId, amount);
+                } else {
+                    showToast('金額が見つかりませんでした。手入力してください');
+                    openEditCardModal(cardId);
+                }
+            } catch (err) {
+                console.error('Card OCR Error:', err);
+                hideOcrLoading();
+                showToast('読み取りに失敗しました');
+                openEditCardModal(cardId);
+            }
+        }
+
+        // レシートOCRテキストから金額・店名・日付を抽出するロジック
+        function parseReceiptText(text) {
+            const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            let extractedAmount = null;
+            let extractedStore = '';
+            let extractedDate = getTodayStr();
+
+            // 店名候補の抽出（上部3行以内で記号や数字だけの行を避ける）
+            for (let i = 0; i < Math.min(4, lines.length); i++) {
+                const clean = lines[i].replace(/[\s\*\-\=\#]/g, '');
+                if (clean.length >= 2 && !/^\d+$/.test(clean) && !clean.includes('領収') && !clean.includes('レシート')) {
+                    extractedStore = lines[i].slice(0, 24);
+                    break;
+                }
+            }
+
+            // 日付抽出 (2025/12/08 や 2025年12月8日 など)
+            const dateMatch = text.match(/(20\d{2})[年\/\-](\d{1,2})[月\/\-](\d{1,2})/);
+            if (dateMatch) {
+                const y = dateMatch[1];
+                const m = String(dateMatch[2]).padStart(2, '0');
+                const d = String(dateMatch[3]).padStart(2, '0');
+                extractedDate = `${y}-${m}-${d}`;
+            }
+
+            // 金額抽出（「合計」「お買上」「クレジット」「デビット」「対象」などの行を優先）
+            const priorityKeywords = ['合計', '合 計', 'お買上', '支払', 'デビット', 'クレジット', '請求', '計'];
+            let candidateNumbers = [];
+
+            for (const line of lines) {
+                // 全角数字を半角へ
+                const normLine = line.replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+                                     .replace(/，/g, ',');
+
+                // 行内の金額パターン（例: ¥1,280 / 1,280円 / 1280）を抽出
+                const matches = normLine.match(/[¥￥]?\s*([1-9]\d{0,2}(?:,\d{3})+|[1-9]\d{1,5})\s*円?/g);
+                if (matches) {
+                    const nums = matches.map(m => parseInt(m.replace(/[^\d]/g, ''), 10))
+                                        .filter(n => n >= 10 && n < 1000000); // 10円〜100万円未満の妥当な金額
+
+                    if (nums.length > 0) {
+                        const maxInLine = Math.max(...nums);
+                        // 電話番号やレジ番号っぽい桁数を除外し、優先キーワードがある行なら即採用候補
+                        if (priorityKeywords.some(kw => normLine.includes(kw)) && !normLine.includes('小計') && !normLine.includes('税')) {
+                            extractedAmount = maxInLine;
+                            break;
+                        }
+                        candidateNumbers.push(maxInLine);
+                    }
+                }
+            }
+
+            // 優先行で見つからなかった場合、抽出された金額候補の最大値を採用
+            if (!extractedAmount && candidateNumbers.length > 0) {
+                extractedAmount = Math.max(...candidateNumbers);
+            }
+
+            return {
+                amount: extractedAmount,
+                store: extractedStore,
+                date: extractedDate,
+                rawText: text
+            };
+        }
+
+        // カード明細スクショから請求額を抽出
+        function parseCardScreenshotText(text) {
+            const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            const keywords = ['支払い金額', '請求額', '請求金額', '引落', '引き落とし', 'ご請求'];
+            let allAmounts = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                const normLine = lines[i].replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+                                         .replace(/，/g, ',');
+
+                const matches = normLine.match(/[¥￥]?\s*([1-9]\d{0,2}(?:,\d{3})+|[1-9]\d{2,6})\s*円?/g);
+                if (matches) {
+                    const nums = matches.map(m => parseInt(m.replace(/[^\d]/g, ''), 10))
+                                        .filter(n => n >= 100 && n < 5000000);
+                    if (nums.length > 0) {
+                        const maxVal = Math.max(...nums);
+                        // 同じ行か1つ前の行に「お支払い金額」等のキーワードがあれば優先
+                        const prevLine = i > 0 ? lines[i - 1] : '';
+                        if (keywords.some(kw => normLine.includes(kw) || prevLine.includes(kw))) {
+                            return maxVal;
+                        }
+                        allAmounts.push(maxVal);
+                    }
+                }
+            }
+
+            // キーワード隣接で見つからなければ画面内の最大金額を返す
+            return allAmounts.length > 0 ? Math.max(...allAmounts) : null;
+        }
+
+        // 初期化実行
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderUI();
+        });
+    </script>
+</body>
+</html>
