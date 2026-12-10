@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>実質残高マネージャー（楽天銀行・デビット・カード管理）</title>
+  <title>実質残高マネージャー</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
@@ -19,6 +19,8 @@
       --success-soft: #f0fdfa;
       --warning: #b45309;
       --warning-soft: #fffbeb;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
       --text: #111827;
       --text-sub: #4b5563;
       --text-muted: #6b7280;
@@ -59,11 +61,33 @@
       gap: 8px;
     }
 
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
     .app-title {
       font-size: 16px;
       font-weight: 800;
       margin: 0;
       letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-edit-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .app-sub {
@@ -75,6 +99,7 @@
     .header-actions {
       display: flex;
       gap: 6px;
+      flex-shrink: 0;
     }
 
     .icon-btn-light {
@@ -142,29 +167,55 @@
       color: var(--text-sub);
     }
 
+    .hero-sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 400px) {
+      .hero-sub-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .hero-sub-box {
       background: var(--accent-soft);
       border: 1px solid #bfdbfe;
       border-radius: var(--radius-sm);
-      padding: 12px 14px;
-      margin-bottom: 12px;
+      padding: 10px 12px;
+    }
+
+    .hero-sub-box.bonus-box {
+      background: var(--purple-soft);
+      border-color: #ddd6fe;
     }
 
     .hero-sub-label {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--accent);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 4px;
+    }
+
+    .hero-sub-box.bonus-box .hero-sub-label {
+      color: var(--purple);
     }
 
     .hero-sub-amount {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       color: var(--accent);
-      margin-top: 2px;
+      margin-top: 3px;
       font-variant-numeric: tabular-nums;
+    }
+
+    .hero-sub-box.bonus-box .hero-sub-amount {
+      color: var(--purple);
     }
 
     .breakdown-list {
@@ -180,11 +231,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .breakdown-row .val {
       font-weight: 700;
       font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
     }
 
     .minus {
@@ -193,6 +246,10 @@
 
     .plus {
       color: var(--success);
+    }
+
+    .plus-bonus {
+      color: var(--purple);
     }
 
     .section-card {
@@ -270,6 +327,11 @@
       color: #fff;
     }
 
+    .btn-purple {
+      background: var(--purple);
+      color: #fff;
+    }
+
     .btn-warning {
       background: var(--warning-soft);
       color: var(--warning);
@@ -295,7 +357,7 @@
       margin: 4px 0 10px;
     }
 
-    .salary-box {
+    .income-box {
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
@@ -303,9 +365,10 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      margin-top: 10px;
     }
 
-    .salary-top {
+    .income-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -316,6 +379,25 @@
       font-size: 18px;
       font-weight: 800;
       color: var(--success);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bonus-item {
+      background: var(--purple-soft);
+      border: 1px solid #ddd6fe;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .bonus-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .bonus-amount {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--purple);
       font-variant-numeric: tabular-nums;
     }
 
@@ -546,6 +628,12 @@
       border-color: var(--primary);
     }
 
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
     .ocr-preview-box {
       background: var(--surface-alt);
       border: 1px solid var(--border);
@@ -656,13 +744,16 @@
 <body>
   <header class="app-header">
     <div class="header-top">
-      <div>
-        <h1 class="app-title">実質残高マネージャー</h1>
-        <div class="app-sub">楽天銀行・デビット未反映・25日小遣い・カード管理</div>
+      <div style="min-width:0;">
+        <div class="title-wrap">
+          <h1 id="headerAppTitle" class="app-title">実質残高マネージャー</h1>
+          <button type="button" class="title-edit-btn" onclick="openAppSettingModal()">✏️ 名前変更</button>
+        </div>
+        <div id="headerAppSub" class="app-sub">口座残高・デビット未反映・給与・ボーナス・カード管理</div>
       </div>
       <div class="header-actions">
         <button type="button" class="icon-btn-light" onclick="openHelpModal()">使い方</button>
-        <button type="button" class="icon-btn-light" onclick="resetSampleOrClear()">初期化</button>
+        <button type="button" class="icon-btn-light" onclick="resetSampleOrClear()">リセット</button>
       </div>
     </div>
   </header>
@@ -680,23 +771,33 @@
       <div class="hero-main-box">
         <div class="hero-label">
           <span>今、実質使えるお金（カード引落前）</span>
-          <span>27日引落目安</span>
+          <span>差引後残高</span>
         </div>
         <div id="usableNowAmount" class="hero-amount">¥0</div>
         <div class="hero-note">銀行残高 − デビット未反映 − 全カード引落予定額</div>
       </div>
 
-      <div class="hero-sub-box">
-        <div class="hero-sub-label">
-          <span>25日 給与振込（小遣い分）反映後の見込</span>
-          <span id="salaryStatusLabel">未入金</span>
+      <div class="hero-sub-grid">
+        <div class="hero-sub-box">
+          <div class="hero-sub-label">
+            <span id="salaryHeroLabel">25日 給与反映後見込</span>
+            <span id="salaryStatusLabel">未入金</span>
+          </div>
+          <div id="afterSalaryAmount" class="hero-sub-amount">¥0</div>
         </div>
-        <div id="afterSalaryAmount" class="hero-sub-amount">¥0</div>
+
+        <div class="hero-sub-box bonus-box">
+          <div class="hero-sub-label">
+            <span>ボーナス反映後見込</span>
+            <span id="bonusStatusLabel">未入金 0件</span>
+          </div>
+          <div id="afterBonusAmount" class="hero-sub-amount">¥0</div>
+        </div>
       </div>
 
       <div class="breakdown-list">
         <div class="breakdown-row">
-          <span>● 楽天銀行 現在の残高</span>
+          <span>● <span id="bdBankLabel">メイン銀行</span> 現在の残高</span>
           <span id="bdBankBalance" class="val">¥0</span>
         </div>
         <div class="breakdown-row">
@@ -705,47 +806,58 @@
         </div>
         <div id="bdCardsContainer"></div>
         <div class="breakdown-row">
-          <span>● 25日 給与振込（小遣い分）</span>
+          <span id="bdSalaryLabel">● 毎月25日 給与振込</span>
           <span id="bdSalary" class="val plus">+¥0</span>
         </div>
+        <div id="bdBonusesContainer"></div>
       </div>
     </section>
 
-    <!-- 楽天銀行残高 & 25日給与振込（小遣い分） -->
+    <!-- 銀行残高 & 給与振込 -->
     <section class="section-card">
       <div class="section-header">
-        <h2 class="section-title">🏦 楽天銀行 現在の残高</h2>
-        <span class="badge">スクショ読込対応</span>
+        <h2 class="section-title">🏦 <span id="bankCardTitle">メイン銀行</span> 現在の残高</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppSettingModal()">銀行名変更</button>
       </div>
       <div id="bankBalanceDisplay" class="balance-display">¥0</div>
-      <div class="btn-row" style="margin-bottom: 12px;">
+      <div class="btn-row">
         <button type="button" class="btn btn-accent btn-sm" onclick="startTargetOcr('bank')">📷 残高スクショ読込</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="openBankEditModal()">✏️ 手入力で残高更新</button>
       </div>
 
-      <div class="salary-box">
-        <div class="salary-top">
+      <!-- 給与振込（支給日変更可能） -->
+      <div class="income-box">
+        <div class="income-top">
           <div>
-            <div style="font-size: 13px; font-weight: 800;">💴 25日 給与振込（小遣い分）</div>
-            <div style="font-size: 11px; color: var(--text-muted);">毎月25日の入金予定額</div>
+            <div id="salaryBoxTitle" style="font-size: 13px; font-weight: 800;">💴 毎月25日 給与振込</div>
+            <div id="salaryBoxSub" style="font-size: 11px; color: var(--text-muted);">支給日・金額を変更できます</div>
           </div>
-          <div id="salaryAmountDisplay" class="salary-amount">¥50,000</div>
+          <div id="salaryAmountDisplay" class="salary-amount">¥0</div>
         </div>
         <div class="btn-row">
           <button type="button" id="salaryDepositBtn" class="btn btn-success btn-sm" onclick="markSalaryDeposited()">
-            ✅ 25日入金済にする（残高へ加算）
+            ✅ 入金済にする（残高へ加算）
           </button>
           <button type="button" id="salaryResetBtn" class="btn btn-warning btn-sm" style="display:none;" onclick="resetSalaryForNextMonth()">
             🔄 来月用に戻す（未入金）
           </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="openSalaryEditModal()">
-            ✏️ 小遣い額を変更
+            ✏️ 支給日・金額を変更
           </button>
         </div>
       </div>
     </section>
 
-    <!-- クレジットカード枠（楽天カード27日・セゾン・新規追加） -->
+    <!-- ボーナス管理（デフォルト6月10日・12月10日） -->
+    <section class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">🎁 ボーナス入金予定</h2>
+        <button type="button" class="btn btn-purple btn-sm" onclick="openAddBonusModal()">＋ ボーナス追加</button>
+      </div>
+      <div id="bonusList"></div>
+    </section>
+
+    <!-- クレジットカード枠 -->
     <section class="section-card">
       <div class="section-header">
         <h2 class="section-title">💳 クレジットカード引落予定</h2>
@@ -761,13 +873,13 @@
         <span id="debitCountBadge" class="badge">0件</span>
       </div>
       <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
-        レシート撮影や手入力で追加した利用分です。楽天銀行の明細に反映されたら「反映済」を押してください。
+        レシート撮影や手入力で追加した利用分です。口座の明細に反映されたら「反映済」を押してください。
       </div>
       <div id="debitList"></div>
     </section>
   </main>
 
-  <!-- 画面下部固定バー（登録先を振り分け可能） -->
+  <!-- 画面下部固定バー -->
   <nav class="bottom-bar" aria-label="クイック入力バー">
     <div class="bottom-bar-inner">
       <button type="button" class="bottom-btn bottom-btn-camera" onclick="document.getElementById('cameraInput').click()">
@@ -794,7 +906,7 @@
         <label class="form-label" for="entryTargetSelect">登録先（どこに反映しますか？）</label>
         <select id="entryTargetSelect" class="form-select" onchange="onEntryTargetChanged()">
           <option value="debit">🧾 デビット未反映リストに追加</option>
-          <option value="bank">🏦 楽天銀行の現在残高を更新</option>
+          <option value="bank">🏦 銀行の現在残高を更新</option>
         </select>
       </div>
 
@@ -836,20 +948,85 @@
     </div>
   </div>
 
-  <!-- 25日給与振込（小遣い分）編集モーダル -->
+  <!-- アプリ名・銀行名設定モーダル -->
+  <div id="appSettingModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'appSettingModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">アプリ名・銀行名の設定</h3>
+        <button type="button" class="close-btn" onclick="closeModal('appSettingModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="appTitleInput">アプリ名（画面上部に表示）</label>
+        <input type="text" id="appTitleInput" class="form-control" placeholder="例: 実質残高マネージャー、お小遣い帳" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bankNameInput">銀行・口座名</label>
+        <input type="text" id="bankNameInput" class="form-control" placeholder="例: 楽天銀行、メイン銀行" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveAppSettings()">保存する</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('appSettingModal')">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 給与振込設定モーダル -->
   <div id="salaryModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'salaryModal')">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3 class="modal-title">25日 給与振込（小遣い分）の設定</h3>
+        <h3 class="modal-title">給与振込（支給日・金額）の設定</h3>
         <button type="button" class="close-btn" onclick="closeModal('salaryModal')">✕</button>
       </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="salaryDayInput">毎月の支給日（日）</label>
+          <input type="number" id="salaryDayInput" class="form-control" inputmode="numeric" min="1" max="31" placeholder="例: 25" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="salaryInput">振込予定額（円）</label>
+          <input type="number" id="salaryInput" class="form-control" inputmode="numeric" placeholder="例: 50000" />
+        </div>
+      </div>
       <div class="form-group">
-        <label class="form-label" for="salaryInput">毎月25日の小遣い振込予定額（円）</label>
-        <input type="number" id="salaryInput" class="form-control" inputmode="numeric" placeholder="例: 50000" />
+        <label class="form-label" for="salaryLabelInput">項目名メモ</label>
+        <input type="text" id="salaryLabelInput" class="form-control" placeholder="例: 給与振込、給与振込（小遣い分）" />
       </div>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveSalaryAmount()">保存する</button>
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveSalarySettings()">保存する</button>
         <button type="button" class="btn btn-secondary" onclick="closeModal('salaryModal')">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ボーナス追加・編集モーダル -->
+  <div id="bonusModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'bonusModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="bonusModalTitle" class="modal-title">ボーナス設定</h3>
+        <button type="button" class="close-btn" onclick="closeModal('bonusModal')">✕</button>
+      </div>
+      <input type="hidden" id="editingBonusId" />
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="bonusMonthInput">支給月（1〜12）</label>
+          <input type="number" id="bonusMonthInput" class="form-control" inputmode="numeric" min="1" max="12" placeholder="例: 6" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="bonusDayInput">支給日（1〜31）</label>
+          <input type="number" id="bonusDayInput" class="form-control" inputmode="numeric" min="1" max="31" placeholder="例: 10" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bonusNameInput">タイトル</label>
+        <input type="text" id="bonusNameInput" class="form-control" placeholder="例: 夏ボーナス、冬ボーナス" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bonusAmountInput">支給予定額（円）</label>
+        <input type="number" id="bonusAmountInput" class="form-control" inputmode="numeric" placeholder="例: 100000" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-purple" style="flex:1;" onclick="saveBonusModal()">保存する</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('bonusModal')">キャンセル</button>
       </div>
     </div>
   </div>
@@ -864,11 +1041,11 @@
       <input type="hidden" id="editingCardId" />
       <div class="form-group">
         <label class="form-label" for="cardNameInput">カード名</label>
-        <input type="text" id="cardNameInput" class="form-control" placeholder="例: 楽天カード、セゾンカード、JCBなど" />
+        <input type="text" id="cardNameInput" class="form-control" placeholder="例: 楽天カード、三井住友カードなど" />
       </div>
       <div class="form-group">
         <label class="form-label" for="cardDueInput">引き落とし日メモ</label>
-        <input type="text" id="cardDueInput" class="form-control" placeholder="例: 毎月27日引落、毎月4日引落" />
+        <input type="text" id="cardDueInput" class="form-control" placeholder="例: 毎月27日引落、毎月10日引落" />
       </div>
       <div class="form-group">
         <label class="form-label" for="cardAmountInput">今月の引き落とし予定額（円）</label>
@@ -893,10 +1070,11 @@
         <button type="button" class="close-btn" onclick="closeModal('helpModal')">✕</button>
       </div>
       <div style="font-size:13px; color:var(--text-sub); display:flex; flex-direction:column; gap:10px;">
-        <div><strong>1. 銀行残高＆25日小遣い：</strong> 楽天銀行の残高は「残高スクショ読込」または「手入力」で更新できます。25日になったら「25日入金済にする」を押すと残高に反映されます。</div>
-        <div><strong>2. クレジットカード（楽天27日・セゾン・追加カード）：</strong> 「＋ カードを新規追加」からカードを増やせます。各カードの「📷 スクショ読込」で請求額を自動抽出でき、引き落としが終わったら「引落済（0円）」でリセットできます。</div>
-        <div><strong>3. デビット未反映：</strong> 下部の「📷 レシート撮影」「🖼 画像読込」「＋ 手入力」から登録できます。銀行明細に反映されたら「反映済」を押して二重引き落としを防ぎましょう。</div>
-        <div><strong>4. データ保存：</strong> お使いのブラウザ内に自動保存されます。画像の前処理と文字認識は端末内で処理されます。</div>
+        <div><strong>1. アプリ名・銀行名の変更：</strong> 画面上の「✏️ 名前変更」または「銀行名変更」から好きな名前に変更できます。</div>
+        <div><strong>2. 銀行残高＆給与振込：</strong> 残高は「残高スクショ読込」または「手入力」で更新できます。給与は支給日（毎月何日か）と金額を自由に変更でき、入金日に「入金済にする」を押すと残高に加算されます。</div>
+        <div><strong>3. ボーナス管理：</strong> 初期設定で6月10日・12月10日が入っています。金額や支給日の編集、新しいボーナスの追加もできます。</div>
+        <div><strong>4. クレジットカード＆デビット未反映：</strong> カードは「＋ カードを新規追加」で増やせます。スクショやレシートから金額候補を自動抽出し、タップで選択して反映できます。</div>
+        <div><strong>5. プライバシー：</strong> 入力データはすべてお使いのスマホ・ブラウザ内だけに保存され、URLを共有しても他の人にデータが見られることはありません。</div>
       </div>
       <div style="margin-top:16px;">
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="closeModal('helpModal')">閉じる</button>
@@ -905,31 +1083,110 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'rakuten_wallet_manager_v4';
+    const STORAGE_KEY = 'wallet_manager_v5';
+    const LEGACY_KEYS = ['rakuten_wallet_manager_v4', 'rakuten_wallet_manager_v3'];
     const CARD_COLORS = ['#bf0000', '#1e40af', '#0f766e', '#b45309', '#6d28d9', '#374151'];
 
+    function defaultBonuses() {
+      return [
+        {
+          id: 'bonus-summer',
+          month: 6,
+          day: 10,
+          name: '夏ボーナス',
+          amount: 0,
+          deposited: false
+        },
+        {
+          id: 'bonus-winter',
+          month: 12,
+          day: 10,
+          name: '冬ボーナス',
+          amount: 0,
+          deposited: false
+        }
+      ];
+    }
+
+    // 新規ユーザー向けの真っさらな初期状態（他人にURLを渡したとき用）
     function defaultState() {
       return {
-        bankBalance: 115000,
-        salaryAmount: 50000,
+        appTitle: '実質残高マネージャー',
+        bankName: 'メイン銀行',
+        bankBalance: 0,
+        salaryDay: 25,
+        salaryLabel: '給与振込',
+        salaryAmount: 0,
         salaryDepositedThisMonth: false,
+        bonuses: defaultBonuses(),
         cards: [
           {
-            id: 'card-rakuten',
-            name: '楽天カード',
+            id: 'card-1',
+            name: 'クレジットカード①',
             dueText: '毎月27日引落',
             amount: 0,
             color: '#bf0000'
-          },
-          {
-            id: 'card-saison',
-            name: 'セゾンカード',
-            dueText: '引落日設定可',
-            amount: 0,
-            color: '#1e40af'
           }
         ],
         debits: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return normalizeState(parsed);
+        }
+
+        // 以前使っていた端末からは既存の設定・データを自動引き継ぎする
+        for (const oldKey of LEGACY_KEYS) {
+          const legacyRaw = localStorage.getItem(oldKey);
+          if (legacyRaw) {
+            const legacy = JSON.parse(legacyRaw);
+            const migrated = normalizeState({
+              appTitle: '実質残高マネージャー',
+              bankName: '楽天銀行',
+              bankBalance: Number(legacy.bankBalance) || 0,
+              salaryDay: 25,
+              salaryLabel: '給与振込（小遣い分）',
+              salaryAmount: Number(legacy.salaryAmount) || 50000,
+              salaryDepositedThisMonth: Boolean(legacy.salaryDepositedThisMonth),
+              bonuses: defaultBonuses(),
+              cards: Array.isArray(legacy.cards) && legacy.cards.length > 0 ? legacy.cards : defaultState().cards,
+              debits: Array.isArray(legacy.debits) ? legacy.debits : []
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        }
+
+        return defaultState();
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function normalizeState(parsed) {
+      return {
+        appTitle: (parsed.appTitle || '').trim() || '実質残高マネージャー',
+        bankName: (parsed.bankName || '').trim() || 'メイン銀行',
+        bankBalance: Number(parsed.bankBalance) || 0,
+        salaryDay: Math.min(31, Math.max(1, Math.round(Number(parsed.salaryDay) || 25))),
+        salaryLabel: (parsed.salaryLabel || '').trim() || '給与振込',
+        salaryAmount: Math.max(0, Math.round(Number(parsed.salaryAmount) || 0)),
+        salaryDepositedThisMonth: Boolean(parsed.salaryDepositedThisMonth),
+        bonuses: Array.isArray(parsed.bonuses) ? parsed.bonuses.map(b => ({
+          id: b.id || ('bonus-' + Math.random().toString(36).slice(2, 7)),
+          month: Math.min(12, Math.max(1, Math.round(Number(b.month) || 6))),
+          day: Math.min(31, Math.max(1, Math.round(Number(b.day) || 10))),
+          name: (b.name || '').trim() || 'ボーナス',
+          amount: Math.max(0, Math.round(Number(b.amount) || 0)),
+          deposited: Boolean(b.deposited)
+        })) : defaultBonuses(),
+        cards: Array.isArray(parsed.cards) && parsed.cards.length > 0 ? parsed.cards : defaultState().cards,
+        debits: Array.isArray(parsed.debits) ? parsed.debits : []
       };
     }
 
@@ -938,23 +1195,6 @@
     let pendingTargetForFile = null;
     let currentCandidates = [];
     let selectedCandidateAmt = null;
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaultState();
-        const parsed = JSON.parse(raw);
-        return {
-          bankBalance: Number(parsed.bankBalance) || 0,
-          salaryAmount: Number(parsed.salaryAmount) || 50000,
-          salaryDepositedThisMonth: Boolean(parsed.salaryDepositedThisMonth),
-          cards: Array.isArray(parsed.cards) && parsed.cards.length > 0 ? parsed.cards : defaultState().cards,
-          debits: Array.isArray(parsed.debits) ? parsed.debits : []
-        };
-      } catch (e) {
-        return defaultState();
-      }
-    }
 
     function saveState() {
       try {
@@ -998,22 +1238,37 @@
     }
 
     function renderAll() {
+      document.title = state.appTitle;
+      document.getElementById('headerAppTitle').textContent = state.appTitle;
+      document.getElementById('bankCardTitle').textContent = state.bankName;
+      document.getElementById('bdBankLabel').textContent = state.bankName;
+
       const debitTotal = state.debits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
       const cardsTotal = state.cards.reduce((sum, card) => sum + (Number(card.amount) || 0), 0);
       const bank = Number(state.bankBalance) || 0;
       const salary = Number(state.salaryAmount) || 0;
 
+      const pendingBonuses = state.bonuses.filter(b => !b.deposited && (Number(b.amount) || 0) > 0);
+      const pendingBonusTotal = pendingBonuses.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+
       const usableNow = bank - debitTotal - cardsTotal;
       const afterSalary = usableNow + (state.salaryDepositedThisMonth ? 0 : salary);
+      const afterBonus = afterSalary + pendingBonusTotal;
 
       const usableEl = document.getElementById('usableNowAmount');
       usableEl.textContent = formatYen(usableNow);
       usableEl.classList.toggle('negative', usableNow < 0);
 
+      document.getElementById('salaryHeroLabel').textContent = `${state.salaryDay}日 給与反映後見込`;
       document.getElementById('afterSalaryAmount').textContent = formatYen(afterSalary);
       document.getElementById('salaryStatusLabel').textContent = state.salaryDepositedThisMonth
-        ? '今月入金済（残高反映済）'
-        : '25日入金予定 +' + formatYen(salary).replace('¥', '¥');
+        ? '今月入金済'
+        : `${state.salaryDay}日予定 +` + formatYen(salary).replace('¥', '¥');
+
+      document.getElementById('afterBonusAmount').textContent = formatYen(afterBonus);
+      document.getElementById('bonusStatusLabel').textContent = pendingBonuses.length > 0
+        ? `未入金 ${pendingBonuses.length}件`
+        : '未入金予定なし';
 
       document.getElementById('bdBankBalance').textContent = formatYen(bank);
       document.getElementById('bdDebitCount').textContent = state.debits.length;
@@ -1027,6 +1282,7 @@
         </div>
       `).join('');
 
+      document.getElementById('bdSalaryLabel').textContent = `● 毎月${state.salaryDay}日 ${state.salaryLabel}`;
       const bdSalaryEl = document.getElementById('bdSalary');
       if (state.salaryDepositedThisMonth) {
         bdSalaryEl.textContent = '入金済（残高に含む）';
@@ -1036,7 +1292,19 @@
         bdSalaryEl.className = 'val plus';
       }
 
+      const bdBonusesContainer = document.getElementById('bdBonusesContainer');
+      bdBonusesContainer.innerHTML = state.bonuses.map(b => `
+        <div class="breakdown-row">
+          <span>● ${b.month}月${b.day}日 ${escapeHtml(b.name)}</span>
+          <span class="val ${b.deposited ? '' : 'plus-bonus'}">
+            ${b.deposited ? '入金済（残高に含む）' : '+' + formatYen(b.amount).replace('¥', '¥')}
+          </span>
+        </div>
+      `).join('');
+
       document.getElementById('bankBalanceDisplay').textContent = formatYen(bank);
+      document.getElementById('salaryBoxTitle').textContent = `💴 毎月${state.salaryDay}日 ${state.salaryLabel}`;
+      document.getElementById('salaryBoxSub').textContent = `毎月${state.salaryDay}日の入金予定額`;
       document.getElementById('salaryAmountDisplay').textContent = formatYen(salary);
 
       const depositBtn = document.getElementById('salaryDepositBtn');
@@ -1046,12 +1314,44 @@
         resetBtn.style.display = 'inline-flex';
       } else {
         depositBtn.style.display = 'inline-flex';
+        depositBtn.textContent = `✅ ${state.salaryDay}日入金済にする（残高へ加算）`;
         resetBtn.style.display = 'none';
       }
 
+      renderBonusList();
       renderCardsList();
       renderDebitList();
       syncTargetSelectOptions();
+    }
+
+    function renderBonusList() {
+      const container = document.getElementById('bonusList');
+      if (!state.bonuses.length) {
+        container.innerHTML = '<div class="empty-state">ボーナス予定がありません。「＋ ボーナス追加」から登録できます。</div>';
+        return;
+      }
+
+      container.innerHTML = state.bonuses.map(b => `
+        <div class="bonus-item">
+          <div class="income-top" style="margin-bottom:8px;">
+            <div>
+              <div style="font-size:14px; font-weight:800;">${b.month}月${b.day}日 ・ ${escapeHtml(b.name)}</div>
+              <div style="font-size:11px; color:var(--text-muted);">
+                ${b.deposited ? '入金済（残高へ加算済）' : '入金予定'}
+              </div>
+            </div>
+            <div class="bonus-amount">${formatYen(b.amount)}</div>
+          </div>
+          <div class="btn-row">
+            ${!b.deposited
+              ? `<button type="button" class="btn btn-purple btn-sm" onclick="markBonusDeposited('${escapeJs(b.id)}')">✅ 入金済にする（残高へ加算）</button>`
+              : `<button type="button" class="btn btn-warning btn-sm" onclick="resetBonusStatus('${escapeJs(b.id)}')">🔄 未入金に戻す</button>`
+            }
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openEditBonusModal('${escapeJs(b.id)}')">✏️ 編集</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="deleteBonus('${escapeJs(b.id)}')">削除</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function renderCardsList() {
@@ -1113,7 +1413,7 @@
       const prevVal = select.value;
       let html = `
         <option value="debit">🧾 デビット未反映リストに追加</option>
-        <option value="bank">🏦 楽天銀行の現在残高を更新</option>
+        <option value="bank">🏦 ${escapeHtml(state.bankName)}の現在残高を更新</option>
       `;
       state.cards.forEach(card => {
         html += `<option value="card:${escapeAttr(card.id)}">💳 ${escapeHtml(card.name)}（引落予定額）</option>`;
@@ -1129,6 +1429,22 @@
       const val = document.getElementById('entryTargetSelect').value;
       const isDebit = val === 'debit';
       document.getElementById('debitExtraFields').style.display = isDebit ? 'block' : 'none';
+    }
+
+    function openAppSettingModal() {
+      document.getElementById('appTitleInput').value = state.appTitle;
+      document.getElementById('bankNameInput').value = state.bankName;
+      openModal('appSettingModal');
+    }
+
+    function saveAppSettings() {
+      const title = (document.getElementById('appTitleInput').value || '').trim() || '実質残高マネージャー';
+      const bank = (document.getElementById('bankNameInput').value || '').trim() || 'メイン銀行';
+      state.appTitle = title;
+      state.bankName = bank;
+      saveState();
+      closeModal('appSettingModal');
+      showToast('アプリ名・銀行名を保存しました');
     }
 
     function openBankEditModal() {
@@ -1152,7 +1468,7 @@
       document.getElementById('ocrRawText').textContent = '';
 
       document.getElementById('entryModalTitle').textContent =
-        targetValue === 'bank' ? '楽天銀行 残高の登録・スクショ読込' :
+        targetValue === 'bank' ? `${state.bankName} 残高の登録・スクショ読込` :
         targetValue && targetValue.startsWith('card:') ? 'カード引落予定額の登録・スクショ読込' :
         'デビット利用の登録・レシート読込';
 
@@ -1377,7 +1693,7 @@
         state.bankBalance = amount;
         saveState();
         closeModal('entryModal');
-        showToast('楽天銀行残高を更新しました');
+        showToast(`${state.bankName}の残高を更新しました`);
         return;
       }
 
@@ -1412,7 +1728,7 @@
     function markDebitSettled(id) {
       state.debits = state.debits.filter(item => item.id !== id);
       saveState();
-      showToast('銀行反映済としてリストから消去しました');
+      showToast('口座反映済としてリストから消去しました');
     }
 
     function deleteDebit(id) {
@@ -1421,17 +1737,25 @@
       showToast('削除しました');
     }
 
+    // 給与設定
     function openSalaryEditModal() {
+      document.getElementById('salaryDayInput').value = Number(state.salaryDay) || 25;
       document.getElementById('salaryInput').value = Number(state.salaryAmount) || 0;
+      document.getElementById('salaryLabelInput').value = state.salaryLabel || '給与振込';
       openModal('salaryModal');
     }
 
-    function saveSalaryAmount() {
+    function saveSalarySettings() {
+      const day = Math.min(31, Math.max(1, Math.round(Number(document.getElementById('salaryDayInput').value) || 25)));
       const val = Math.max(0, Math.round(Number(document.getElementById('salaryInput').value) || 0));
+      const label = (document.getElementById('salaryLabelInput').value || '').trim() || '給与振込';
+
+      state.salaryDay = day;
       state.salaryAmount = val;
+      state.salaryLabel = label;
       saveState();
       closeModal('salaryModal');
-      showToast('25日小遣い額を更新しました');
+      showToast(`毎月${day}日の給与設定を更新しました`);
     }
 
     function markSalaryDeposited() {
@@ -1440,15 +1764,95 @@
       state.bankBalance = (Number(state.bankBalance) || 0) + amt;
       state.salaryDepositedThisMonth = true;
       saveState();
-      showToast(`25日小遣い ${formatYen(amt)} を銀行残高へ加算しました`);
+      showToast(`${state.salaryDay}日給与 ${formatYen(amt)} を残高へ加算しました`);
     }
 
     function resetSalaryForNextMonth() {
       state.salaryDepositedThisMonth = false;
       saveState();
-      showToast('25日給与振込を「未入金」に戻しました');
+      showToast('給与振込を「未入金」に戻しました');
     }
 
+    // ボーナス管理
+    function openAddBonusModal() {
+      document.getElementById('bonusModalTitle').textContent = 'ボーナスを追加';
+      document.getElementById('editingBonusId').value = '';
+      document.getElementById('bonusMonthInput').value = 6;
+      document.getElementById('bonusDayInput').value = 10;
+      document.getElementById('bonusNameInput').value = '';
+      document.getElementById('bonusAmountInput').value = '';
+      openModal('bonusModal');
+    }
+
+    function openEditBonusModal(id) {
+      const b = state.bonuses.find(item => item.id === id);
+      if (!b) return;
+      document.getElementById('bonusModalTitle').textContent = 'ボーナスを編集';
+      document.getElementById('editingBonusId').value = b.id;
+      document.getElementById('bonusMonthInput').value = b.month;
+      document.getElementById('bonusDayInput').value = b.day;
+      document.getElementById('bonusNameInput').value = b.name;
+      document.getElementById('bonusAmountInput').value = Number(b.amount) || 0;
+      openModal('bonusModal');
+    }
+
+    function saveBonusModal() {
+      const id = document.getElementById('editingBonusId').value;
+      const month = Math.min(12, Math.max(1, Math.round(Number(document.getElementById('bonusMonthInput').value) || 6)));
+      const day = Math.min(31, Math.max(1, Math.round(Number(document.getElementById('bonusDayInput').value) || 10)));
+      const name = (document.getElementById('bonusNameInput').value || '').trim() || `${month}月ボーナス`;
+      const amount = Math.max(0, Math.round(Number(document.getElementById('bonusAmountInput').value) || 0));
+
+      if (id) {
+        const target = state.bonuses.find(item => item.id === id);
+        if (target) {
+          target.month = month;
+          target.day = day;
+          target.name = name;
+          target.amount = amount;
+        }
+        showToast('ボーナス情報を更新しました');
+      } else {
+        state.bonuses.push({
+          id: 'bonus-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          month,
+          day,
+          name,
+          amount,
+          deposited: false
+        });
+        showToast(`${month}月${day}日 ${name} を追加しました`);
+      }
+
+      saveState();
+      closeModal('bonusModal');
+    }
+
+    function markBonusDeposited(id) {
+      const b = state.bonuses.find(item => item.id === id);
+      if (!b || b.deposited) return;
+      const amt = Math.max(0, Math.round(Number(b.amount) || 0));
+      state.bankBalance = (Number(state.bankBalance) || 0) + amt;
+      b.deposited = true;
+      saveState();
+      showToast(`${b.name} ${formatYen(amt)} を残高へ加算しました`);
+    }
+
+    function resetBonusStatus(id) {
+      const b = state.bonuses.find(item => item.id === id);
+      if (!b) return;
+      b.deposited = false;
+      saveState();
+      showToast(`${b.name} を「未入金」に戻しました`);
+    }
+
+    function deleteBonus(id) {
+      state.bonuses = state.bonuses.filter(item => item.id !== id);
+      saveState();
+      showToast('ボーナス予定を削除しました');
+    }
+
+    // カード管理
     function renderColorChoices() {
       const wrap = document.getElementById('cardColorChoices');
       wrap.innerHTML = CARD_COLORS.map(color => `
@@ -1549,7 +1953,7 @@
     function resetSampleOrClear() {
       state = defaultState();
       saveState();
-      showToast('初期状態に戻しました');
+      showToast('0円（初期状態）にリセットしました');
     }
 
     function escapeHtml(str) {
