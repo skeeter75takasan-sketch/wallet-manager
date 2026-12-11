@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>猪苗代湖 Bass Log Ver.0.4</title>
+  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/full.umd.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --danger: #ef4444;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0 0 80px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      font-size: 15px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      background: #064e3b;
+      color: #6ee7b7;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid #047857;
+    }
+    .sync-status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #022c22;
+      border-color: var(--accent);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .form-group { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .photo-box {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      background: #0f172a;
+      cursor: pointer;
+    }
+    .photo-preview {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      margin-top: 8px;
+      display: none;
+    }
+    .exif-info {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--info);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 8px;
+      border-radius: 8px;
+      display: none;
+      text-align: left;
+      line-height: 1.5;
+    }
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #022c22;
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-sub {
+      background: #334155;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+    }
+    .record-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .record-top {
+      display: flex;
+      gap: 12px;
+    }
+    .record-thumb {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 10px;
+      background: #0f172a;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .record-main { flex: 1; min-width: 0; }
+    .record-date { font-size: 12px; color: var(--muted); }
+    .record-spot { font-size: 16px; font-weight: 700; margin: 2px 0; }
+    .record-size {
+      display: inline-block;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-right: 8px;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .tag {
+      font-size: 11px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: #cbd5e1;
+    }
+    .record-memo {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      background: #0f172a;
+      padding: 8px;
+      border-radius: 8px;
+    }
+    .record-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .link-btn {
+      color: var(--info);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .del-btn {
+      background: transparent;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-num { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎣 猪苗代湖 Bass Log <span class="badge">Ver.0.4</span></h1>
+  <div id="syncStatus" class="sync-status">接続待機中</div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button id="tabFormBtn" class="tab-btn active" onclick="switchTab('form')">＋ 釣果登録</button>
+    <button id="tabListBtn" class="tab-btn" onclick="switchTab('list')">📋 釣果一覧 (<span id="countBadge">0</span>)</button>
+  </div>
+
+  <!-- 登録フォーム -->
+  <div id="formView">
+    <div class="card">
+      <div class="form-group">
+        <label>📸 釣果写真（Exif GPS・撮影日時を自動読取 / 原寸クラウド保存）</label>
+        <div class="photo-box" onclick="document.getElementById('photoInput').click()">
+          <div id="photoPlaceholder">タップして写真を選択（または撮影）</div>
+          <img id="photoPreview" class="photo-preview" alt="プレビュー" />
+        </div>
+        <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)" />
+        <div id="exifInfo" class="exif-info"></div>
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>日時</label>
+          <input type="datetime-local" id="recordDate" />
+        </div>
+        <div class="form-group">
+          <label>サイズ (cm)</label>
+          <input type="number" id="size" step="0.5" placeholder="例: 48.5" inputmode="decimal" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>ポイント / エリア</label>
+        <input type="text" id="spot" list="spotList" placeholder="例: 翁島西岸 / 長浜 / 崎川浜" />
+        <datalist id="spotList">
+          <option value="翁島周辺"></option>
+          <option value="長浜"></option>
+          <option value="天神浜"></option>
+          <option value="志田浜"></option>
+          <option value="上戸浜"></option>
+          <option value="舟津公園沖"></option>
+          <option value="崎川浜"></option>
+          <option value="中田浜"></option>
+          <option value="秋山浜"></option>
+        </datalist>
+      </div>
+
+      <div class="form-group">
+        <label>ヒットルアー / リグ</label>
+        <input type="text" id="lure" placeholder="例: フットボールジグ 1/2oz / ヤマセンコー" />
+      </div>
+
+      <div class="row-3">
+        <div class="form-group">
+          <label>水温 (℃)</label>
+          <input type="number" id="water" step="0.1" placeholder="21.5" inputmode="decimal" />
+        </div>
+        <div class="form-group">
+          <label>水深 (m)</label>
+          <input type="number" id="depth" step="0.5" placeholder="3.5" inputmode="decimal" />
+        </div>
+        <div class="form-group">
+          <label>天気</label>
+          <select id="weather">
+            <option value="">選択</option>
+            <option value="晴れ">☀️ 晴れ</option>
+            <option value="曇り">☁️ 曇り</option>
+            <option value="雨">☔️ 雨</option>
+            <option value="強風・荒れ">🌊 強風</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>風向</label>
+          <select id="wind">
+            <option value="">選択</option>
+            <option value="無風">無風</option>
+            <option value="北">北</option>
+            <option value="北東">北東</option>
+            <option value="東">東</option>
+            <option value="南東">南東</option>
+            <option value="南">南</option>
+            <option value="南西">南西</option>
+            <option value="西">西</option>
+            <option value="北西">北西</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>風速 (m/s)</label>
+          <input type="number" id="windSpeed" step="0.5" placeholder="例: 3.0" inputmode="decimal" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+          <label style="margin:0;">GPS座標（写真Exifまたは現在地）</label>
+          <button type="button" class="btn-sub" onclick="getCurrentGPS()">📍 現在地を取得</button>
+        </div>
+        <div class="row-2">
+          <input type="number" id="lat" step="any" placeholder="緯度 (Lat)" />
+          <input type="number" id="lon" step="any" placeholder="経度 (Lon)" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>メモ（ベイト・レンジ・アクションなど）</label>
+        <textarea id="memo" rows="3" placeholder="例: ウィードエッジにワカサギ反応あり、フォールでバイト"></textarea>
+      </div>
+
+      <button id="saveBtn" class="btn btn-primary" onclick="saveRecord()">☁️ クラウドに釣果を保存</button>
+    </div>
+  </div>
+
+  <!-- 一覧表示 -->
+  <div id="listView" class="hidden">
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div id="statTotal" class="stat-num">0</div>
+        <div class="stat-lbl">総釣果数</div>
+      </div>
+      <div class="stat-box">
+        <div id="statMax" class="stat-num">-</div>
+        <div class="stat-lbl">最大サイズ</div>
+      </div>
+      <div class="stat-box">
+        <div id="statAvg" class="stat-num">-</div>
+        <div class="stat-lbl">平均サイズ</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px;">
+      <input type="text" id="searchInput" placeholder="🔍 ポイント・ルアー・メモで絞り込み..." oninput="renderList()" />
+    </div>
+
+    <div id="recordsContainer"></div>
+  </div>
+</div>
+
+<script>
+  // ====== 設定値（埋め込み済み） ======
+  const CLOUDINARY_CLOUD_NAME = "rdm9fimd";
+  const CLOUDINARY_UPLOAD_PRESET = "inawashiro_bass";
+  const SUPABASE_URL = "https://ffozgqnsxyoyywlivfdx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_s4rAV48ZJ8VJ8EuMf6BBsg_NbqNzDJP";
+  // ====================================
+
+  let selectedFile = null;
+  let recordsCache = [];
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setNowToDateInput();
+    fetchRecords();
+  });
+
+  function setNowToDateInput() {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    document.getElementById("recordDate").value = now.toISOString().slice(0, 16);
+  }
+
+  function switchTab(tab) {
+    const isForm = tab === "form";
+    document.getElementById("formView").classList.toggle("hidden", !isForm);
+    document.getElementById("listView").classList.toggle("hidden", isForm);
+    document.getElementById("tabFormBtn").classList.toggle("active", isForm);
+    document.getElementById("tabListBtn").classList.toggle("active", !isForm);
+    if (!isForm) renderList();
+  }
+
+  // 写真選択 & Exif解析
+  async function handlePhotoSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    selectedFile = file;
+
+    const preview = document.getElementById("photoPreview");
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    document.getElementById("photoPlaceholder").textContent = "別の写真に変更する";
+
+    const exifBox = document.getElementById("exifInfo");
+    exifBox.style.display = "block";
+    exifBox.innerHTML = "⏳ 写真の撮影日時・GPS情報を解析中...";
+
+    try {
+      const exif = await exifr.parse(file, { gps: true, tiff: true, exif: true });
+      let msgs = [];
+
+      if (exif && (exif.DateTimeOriginal || exif.CreateDate)) {
+        const dt = new Date(exif.DateTimeOriginal || exif.CreateDate);
+        if (!isNaN(dt.getTime())) {
+          const local = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000);
+          document.getElementById("recordDate").value = local.toISOString().slice(0, 16);
+          msgs.push(`📅 撮影日時を反映: ${dt.toLocaleString("ja-JP")}`);
+        }
+      }
+
+      if (exif && typeof exif.latitude === "number" && typeof exif.longitude === "number") {
+        document.getElementById("lat").value = exif.latitude.toFixed(6);
+        document.getElementById("lon").value = exif.longitude.toFixed(6);
+        msgs.push(`📍 GPS取得成功: ${exif.latitude.toFixed(5)}, ${exif.longitude.toFixed(5)}`);
+      } else {
+        msgs.push("⚠️ 写真にGPS情報がありません（iPhoneのカメラ設定＞位置情報、または「現在地を取得」を使用）");
+      }
+
+      exifBox.innerHTML = msgs.join("<br>");
+    } catch (err) {
+      console.error(err);
+      exifBox.innerHTML = "⚠️ Exif情報の読み取りをスキップしました（元画像はそのまま保存されます）";
+    }
+  }
+
+  function getCurrentGPS() {
+    if (!navigator.geolocation) {
+      alert("このブラウザはGPS取得に対応していません");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        document.getElementById("lat").value = pos.coords.latitude.toFixed(6);
+        document.getElementById("lon").value = pos.coords.longitude.toFixed(6);
+      },
+      (err) => {
+        alert("現在地を取得できませんでした: " + err.message);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  // 軽量サムネイル生成（DB表示高速化用）
+  function createThumbnailDataUrl(file, maxWidth = 360) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => resolve(null);
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // Cloudinaryへ元画像をそのままアップロード（Exif保持）
+  async function uploadOriginalToCloudinary(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+      method: "POST",
+      body: formData
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error("Cloudinaryアップロード失敗: " + errText);
+    }
+    return await res.json();
+  }
+
+  // Supabase保存
+  async function saveRecord() {
+    const spot = document.getElementById("spot").value.trim();
+    const recordDate = document.getElementById("recordDate").value;
+    if (!spot) {
+      alert("ポイント名を入力してください");
+      return;
+    }
+
+    const btn = document.getElementById("saveBtn");
+    btn.disabled = true;
+    btn.textContent = "⏳ 保存中（写真をアップロードしています）...";
+
+    try {
+      let photoUrl = null;
+      let photoPublicId = null;
+      let thumbData = null;
+
+      if (selectedFile) {
+        thumbData = await createThumbnailDataUrl(selectedFile);
+        const cloudRes = await uploadOriginalToCloudinary(selectedFile);
+        photoUrl = cloudRes.secure_url;
+        photoPublicId = cloudRes.public_id;
+      }
+
+      const numOrNull = (id) => {
+        const v = document.getElementById(id).value;
+        return v === "" ? null : Number(v);
+      };
+
+      const payload = {
+        id: "bass_" + Date.now(),
+        record_date: recordDate.replace("T", " "),
+        spot: spot,
+        size: numOrNull("size"),
+        water: numOrNull("water"),
+        lure: document.getElementById("lure").value.trim() || null,
+        weather: document.getElementById("weather").value || null,
+        wind: document.getElementById("wind").value || null,
+        wind_speed: numOrNull("windSpeed"),
+        depth: numOrNull("depth"),
+        lat: numOrNull("lat"),
+        lon: numOrNull("lon"),
+        memo: document.getElementById("memo").value.trim() || null,
+        photo_url: photoUrl,
+        photo_public_id: photoPublicId,
+        thumb_data: thumbData
+      };
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/bass_records`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "return=representation"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error("Supabase保存失敗: " + errText);
+      }
+
+      alert("✅ クラウドに保存しました！");
+      resetForm();
+      await fetchRecords();
+      switchTab("list");
+    } catch (err) {
+      console.error(err);
+      alert("❌ エラーが発生しました:\n" + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "☁️ クラウドに釣果を保存";
+    }
+  }
+
+  function resetForm() {
+    selectedFile = null;
+    document.getElementById("photoInput").value = "";
+    document.getElementById("photoPreview").style.display = "none";
+    document.getElementById("photoPlaceholder").textContent = "タップして写真を選択（または撮影）";
+    document.getElementById("exifInfo").style.display = "none";
+    document.getElementById("size").value = "";
+    document.getElementById("lure").value = "";
+    document.getElementById("memo").value = "";
+    document.getElementById("lat").value = "";
+    document.getElementById("lon").value = "";
+    setNowToDateInput();
+  }
+
+  // 一覧取得
+  async function fetchRecords() {
+    const statusEl = document.getElementById("syncStatus");
+    statusEl.textContent = "同期中...";
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/bass_records?select=*&order=record_date.desc`, {
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`
+        }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      recordsCache = await res.json();
+      document.getElementById("countBadge").textContent = recordsCache.length;
+      statusEl.textContent = "☁️ 同期済み";
+      updateStats();
+      renderList();
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = "⚠️ 通信エラー";
+    }
+  }
+
+  function updateStats() {
+    document.getElementById("statTotal").textContent = recordsCache.length + "本";
+    const sizes = recordsCache.map(r => Number(r.size)).filter(n => !isNaN(n) && n > 0);
+    if (sizes.length > 0) {
+      const max = Math.max(...sizes);
+      const avg = (sizes.reduce((a, b) => a + b, 0) / sizes.length).toFixed(1);
+      document.getElementById("statMax").textContent = max + "cm";
+      document.getElementById("statAvg").textContent = avg + "cm";
+    } else {
+      document.getElementById("statMax").textContent = "-";
+      document.getElementById("statAvg").textContent = "-";
+    }
+  }
+
+  function renderList() {
+    const kw = document.getElementById("searchInput").value.trim().toLowerCase();
+    const container = document.getElementById("recordsContainer");
+    const filtered = recordsCache.filter(r => {
+      if (!kw) return true;
+      return [r.spot, r.lure, r.memo, r.record_date].some(v => v && v.toLowerCase().includes(kw));
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">該当する釣果データがありません</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(r => {
+      const imgSrc = r.thumb_data || r.photo_url || "";
+      const imgHtml = imgSrc
+        ? `<img src="${imgSrc}" class="record-thumb" onclick="openOriginal('${r.photo_url || imgSrc}')" alt="釣果写真" />`
+        : `<div class="record-thumb" style="display:flex;align-items:center;justify-content:center;color:#475569;font-size:12px;">No Photo</div>`;
+
+      const tags = [
+        r.lure ? `🎣 ${escapeHtml(r.lure)}` : null,
+        r.water != null ? `🌡️ ${r.water}℃` : null,
+        r.depth != null ? `⚓ ${r.depth}m` : null,
+        r.weather ? `${escapeHtml(r.weather)}` : null,
+        r.wind ? `🍃 ${escapeHtml(r.wind)}${r.wind_speed != null ? r.wind_speed + "m" : ""}` : null
+      ].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join("");
+
+      const mapLink = (r.lat != null && r.lon != null)
+        ? `<a class="link-btn" href="https://maps.google.com/?q=${r.lat},${r.lon}" target="_blank">📍 Googleマップで開く</a>`
+        : `<span style="color:var(--muted);">📍 GPSなし</span>`;
+
+      const origLink = r.photo_url
+        ? `<a class="link-btn" href="${r.photo_url}" target="_blank">🖼️ 原寸写真</a>`
+        : "";
+
+      return `
+        <div class="record-item">
+          <div class="record-top">
+            ${imgHtml}
+            <div class="record-main">
+              <div class="record-date">${escapeHtml(r.record_date)}</div>
+              <div class="record-spot">${escapeHtml(r.spot)}</div>
+              <div>
+                <span class="record-size">${r.size != null ? r.size + " cm" : "サイズ未入力"}</span>
+              </div>
+              <div class="tags">${tags}</div>
+            </div>
+          </div>
+          ${r.memo ? `<div class="record-memo">${escapeHtml(r.memo)}</div>` : ""}
+          <div class="record-actions">
+            <div style="display:flex; gap:12px;">
+              ${mapLink}
+              ${origLink}
+            </div>
+            <button class="del-btn" onclick="deleteRecord('${r.id}')">削除</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function openOriginal(url) {
+    if (url) window.open(url, "_blank");
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm("この釣果データを削除しますか？")) return;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/bass_records?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`
+        }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await fetchRecords();
+    } catch (err) {
+      alert("削除エラー: " + err.message);
+    }
+  }
+
+  function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+</script>
+</body>
+</html>
